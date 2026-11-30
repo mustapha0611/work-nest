@@ -10,20 +10,22 @@ They are not API documentation. For the current system shape, read
 ## How to use them
 
 1. Read the note that matches the milestone you just finished.
-2. Run the exercises in [06-exercises.md](06-exercises.md) on a scratch branch.
+2. Run the exercises that accompany that note (for example [07-exercises.md](07-exercises.md)).
 3. Answer the understanding questions in your own words before starting the next milestone.
 4. When code and notes disagree, the code wins — and the note should be fixed in the same change.
 
 ## Index
 
-| Note                                                       | Covers                                                                     |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [01-request-lifecycle.md](01-request-lifecycle.md)         | What happens between a click and a JSON response; Express middleware order |
-| [02-backend-runtime.md](02-backend-runtime.md)             | Node process model, ESM, TypeScript build split, config, errors, shutdown  |
-| [03-security-basics.md](03-security-basics.md)             | Helmet, CORS versus same-origin, the dev proxy, what must never be logged  |
-| [04-frontend-notes.md](04-frontend-notes.md)               | Zoneless change detection, signal state machines, service boundaries       |
-| [05-tooling-and-decisions.md](05-tooling-and-decisions.md) | npm workspaces, two TypeScript versions, lint configs, accepted trade-offs |
-| [06-exercises.md](06-exercises.md)                         | Reversible experiments and review questions                                |
+| Note                                                                     | Covers                                                                     |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [01-request-lifecycle.md](01-request-lifecycle.md)                       | What happens between a click and a JSON response; Express middleware order |
+| [02-backend-runtime.md](02-backend-runtime.md)                           | Node process model, ESM, TypeScript build split, config, errors, shutdown  |
+| [03-security-basics.md](03-security-basics.md)                           | Helmet, CORS versus same-origin, the dev proxy, what must never be logged  |
+| [04-frontend-notes.md](04-frontend-notes.md)                             | Zoneless change detection, signal state machines, service boundaries       |
+| [05-tooling-and-decisions.md](05-tooling-and-decisions.md)               | npm workspaces, two TypeScript versions, lint configs, accepted trade-offs |
+| [06-exercises.md](06-exercises.md)                                       | Reversible experiments and review questions                                |
+| [07-workspaces-and-authorization.md](07-workspaces-and-authorization.md) | Tenancy, 404 versus 403, server-side role rules, last-owner invariant      |
+| [07-exercises.md](07-exercises.md)                                       | Membership experiments: probe access, break ordering, test the last owner  |
 
 ## Code example style
 
@@ -39,5 +41,5 @@ these rules:
 
 ## Scope
 
-M4 (authentication API and login UI) as of 2026-11-02. Notes are added per milestone rather than
+M5 (workspaces, membership and roles) as of 2026-11-30. Notes are added per milestone rather than
 written up front; anything not yet implemented is described as a gap, not as a feature.

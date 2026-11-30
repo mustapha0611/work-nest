@@ -2,15 +2,15 @@
 
 ## Status
 
-M4. The token layer lives in `frontend/src/styles/tokens.css`, and the first three primitives live in
+M5. The token layer lives in `frontend/src/styles/tokens.css`, and the first three primitives live in
 `frontend/src/app/shared/ui/`:
 
 - `button[wn-button]` — primary, secondary, ghost and danger actions.
 - `span[wn-badge]` — short status labels.
 - `wn-text-field` — a labelled input that works with Angular reactive forms.
 
-The login screen, the signed-in placeholder and the diagnostics page compose these primitives. New
-primitives are added when a milestone needs them, not up front.
+The login screen, the workspace list and detail pages, and the diagnostics page compose these
+primitives. New primitives are added when a milestone needs them, not up front.
 
 ## Principles
 
@@ -100,6 +100,54 @@ Rules:
   bypass the inline error pattern.
 - The password field does not implement a show/hide toggle yet. If one is added, it needs its own
   accessible name and `aria-pressed` state.
+
+### Select field
+
+Wraps a native `<select>` with a visible label, hint, error message and `aria-describedby` wiring.
+It is deliberately a plain input/output component rather than a `ControlValueAccessor`: current uses
+are small local choices (a role in a table row), where a `FormGroup` adds ceremony without buying
+validation. The native element keeps keyboard behaviour, screen-reader semantics and form
+submission.
+
+| Input          | Type                      | Default | Purpose                                             |
+| -------------- | ------------------------- | ------- | --------------------------------------------------- |
+| `id`           | `string` (required)       | —       | Ties the label and help text to the control.        |
+| `label`        | `string` (required)       | —       | Visible label, associated via `for`/`id`.           |
+| `options`      | `readonly SelectOption[]` | —       | `{ value, label }` pairs rendered in order.         |
+| `value`        | `string`                  | `''`    | Currently selected option value.                    |
+| `hint`         | `string \| null`          | `null`  | Helper text, also referenced by `aria-describedby`. |
+| `errorMessage` | `string \| null`          | `null`  | Error text; sets `aria-invalid` and `role="alert"`. |
+| `disabled`     | `boolean`                 | `false` | Disables the native select.                         |
+
+Output: `valueChange: string` on `change`.
+
+```html
+<wn-select-field
+  id="add-member-role"
+  label="Role"
+  hint="What they may do"
+  [options]="roleOptions()"
+  [value]="role()"
+  [disabled]="saving()"
+  (valueChange)="setRole($event)"
+/>
+```
+
+Rules:
+
+- The selected option is set with `[selected]` on each `<option>`, not `[value]` on the `<select>`:
+  Angular applies the property binding before the child options exist, which would silently reset the
+  value to the first option. Because `value` is an input, a parent that rolls an optimistic change back
+  re-renders the options and the native selection follows.
+- The consumer narrows the emitted string (`valueChange` is always `string`) before trusting it; it
+  comes from the DOM and may not match the known option set.
+- `disabled` is for short-lived pending states. Hide the control instead when the caller may never
+  use it.
+- Errors use the same markup and `role="alert"` pattern as the text field, so a form can mix both
+  without restyling.
+
+States: default, hover, focus-visible (global ring), disabled, invalid (`aria-invalid="true"`),
+with hint, with error.
 
 ## Component checklist
 

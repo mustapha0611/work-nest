@@ -103,6 +103,10 @@ Do not dump large unexplained code blocks. AI should accelerate learning, not re
 - Test successful behavior, invalid input, unauthenticated access, unauthorized access, and important boundary cases.
 - Prefer readable tests that explain expected behavior.
 - Run relevant formatter, linter, type-check, unit/integration tests, and build checks when configured.
+- After each significant chunk of implementation (a milestone or a multi-phase feature), add a QA
+  guide under `docs/qa/` from `docs/qa/_template.md`. Cover setup, happy paths, negative and
+  authorization cases, expected results, and an evidence log; link it from the milestone docs.
+  Unrun cases stay `NOT RUN`, and a SKIP names what was not run and why.
 - Report exactly what ran, what passed, what failed, and what was not run.
 - Never delete or weaken a test just to make a suite pass without explaining the reason and obtaining approval.
 

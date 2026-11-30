@@ -2,9 +2,9 @@
 
 A learning-first, production-minded team project and task management platform.
 
-The repository currently contains the application skeleton, the database schema, and the
-authentication flow — API and login screen. Workspace, project and task features arrive in later
-milestones.
+The repository currently contains the application skeleton, the database schema, the authentication
+flow, and workspaces with membership and roles across API and Angular screens. Projects and tasks
+arrive in later milestones.
 
 ## Stack
 
@@ -54,16 +54,19 @@ file. Production deployments must set the values explicitly.
 
 Run from the repository root.
 
-| Command                | What it does                                           |
-| ---------------------- | ------------------------------------------------------ |
-| `npm run dev`          | Runs the API on `:3000` and the Angular app on `:4200` |
-| `npm run dev:backend`  | API only                                               |
-| `npm run dev:frontend` | Angular app only                                       |
-| `npm run build`        | Production builds for both workspaces                  |
-| `npm test`             | API tests, then Angular unit tests                     |
-| `npm run lint`         | ESLint for both workspaces                             |
-| `npm run typecheck`    | TypeScript checks for both workspaces                  |
-| `npm run format`       | Prettier across the repository                         |
+| Command                      | What it does                                           |
+| ---------------------------- | ------------------------------------------------------ |
+| `npm run dev`                | Runs the API on `:3000` and the Angular app on `:4200` |
+| `npm run dev:backend`        | API only                                               |
+| `npm run dev:frontend`       | Angular app only                                       |
+| `npm run build`              | Production builds for both workspaces                  |
+| `npm test`                   | API tests, then Angular unit tests                     |
+| `npm run lint`               | ESLint for both workspaces                             |
+| `npm run typecheck`          | TypeScript checks for both workspaces                  |
+| `npm run format`             | Prettier across the repository                         |
+| `npm run format:check`       | Prettier check only, as used by CI                     |
+| `npm run test:db -w backend` | Migrates `worknest_test`, then runs the DB tests       |
+| `npm run db:seed -w backend` | Creates or refreshes the two development accounts      |
 
 The Angular dev server proxies `/api` to `http://localhost:3000` (`frontend/proxy.conf.json`), so
 the browser only ever talks to one origin during development.
@@ -73,19 +76,34 @@ page at `/status` reports whether the API is reachable.
 
 ## Signing in
 
-Seed the development account:
+Seed the development accounts:
 
 ```powershell
 npm run db:seed -w backend
 ```
 
-That creates `demo@worknest.local` with the password `worknest-demo` in the development database
-only; the script refuses to run with `NODE_ENV=production`.
+That creates two development accounts, in the development database only; the script refuses to run
+with `NODE_ENV=production`:
+
+| Email                     | Password            | Use                                                                      |
+| ------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| `demo@worknest.local`     | `worknest-demo`     | Signs in and creates workspaces                                          |
+| `teammate@worknest.local` | `worknest-teammate` | Added to a workspace from the members panel to test membership and roles |
 
 Sign in at `http://localhost:4200/login`. The app calls `GET /api/auth/me` on startup to restore an
-existing session, and login sets an `HttpOnly` session cookie that JavaScript cannot read. After
-signing in you land on a temporary placeholder screen with a sign-out button; the workspace shell
-arrives in M5.
+existing session, and login sets an `HttpOnly` session cookie that JavaScript cannot read.
+
+To try membership by hand:
+
+1. Sign in as `demo@worknest.local`, create a workspace, and open it.
+2. In **Members**, add `teammate@worknest.local` as `MEMBER`.
+3. Sign out, then sign in as `teammate@worknest.local`; the workspace appears in their list.
+4. Sign back in as the demo account to change the role, remove the member, or leave.
+
+There are no invitations: the second account must already exist, which is why the seed creates it.
+Role rules and refusal codes are in [Workspace permissions](docs/permissions.md). The full
+click-through, including the refusals the UI hides, is the
+[M5 QA guide](docs/qa/M5-workspaces.md).
 
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
@@ -102,15 +120,16 @@ backend/
     middleware/         Error handling, 404 fallback, requireAuth, rate limiters
     modules/auth/       Login, logout, me, and session create/resolve/revoke
     modules/health/     Health route and controller
+    modules/workspaces/ Workspace and membership routes, role rules and tenancy gate
     routes/             Mounts module routers under /api
 frontend/
-  src/app/core/         App-wide auth state, guards and HTTP services
-  src/app/features/     Login, signed-in placeholder and API status screens
-  src/app/shared/ui/    Button, badge and text-field primitives
+  src/app/core/         App-wide auth state, guards and workspace HTTP services
+  src/app/features/     Login, workspace list/detail with members, and API status screens
+  src/app/shared/ui/    Button, badge, text-field and select-field primitives
   src/app/app.routes.ts Route table (lazy feature routes)
   src/app/              Root shell and application configuration
   proxy.conf.json       Dev-server proxy to the API
-docs/                   Architecture, API conventions, design system, ADRs
+docs/                   Architecture, API conventions, design system, permissions, ADRs, learning notes
 ```
 
 ## Documentation
@@ -118,10 +137,13 @@ docs/                   Architecture, API conventions, design system, ADRs
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-conventions.md)
 - [Design system](docs/design-system.md)
+- [QA guides](docs/qa/README.md) — manual verification scripts, starting with M5
 - [Decision records](docs/decisions/)
 - [Learning notes](docs/learning/README.md) — why the code is shaped this way, plus exercises
 
 ## Roadmap
+
+M5 is complete. M6 (projects) is next; the table lists the intended scope of each milestone.
 
 | Milestone | Scope                                                       |
 | --------- | ----------------------------------------------------------- |
@@ -130,6 +152,6 @@ docs/                   Architecture, API conventions, design system, ADRs
 | M2        | Design tokens and shared UI primitives                      |
 | M3        | Prisma schema and migrations                                |
 | M4        | Authentication with database-backed sessions and a login UI |
-| M5        | Workspaces, membership, and roles                           |
+| M5        | Workspaces, membership, roles, and the members panel        |
 | M6        | Projects                                                    |
 | M7        | Tasks                                                       |

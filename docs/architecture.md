@@ -2,11 +2,13 @@
 
 ## Current status
 
-M4 authentication flow implemented across both workspaces. Users sign in with email and password on
-the Angular login screen, receive a database-backed session cookie, see a signed-in placeholder
-screen, and can sign out. No product endpoints (workspaces, projects, tasks) exist yet, and there is
-no registration: users will join through workspace invitations in M5, so the only ways to get an
-account today are the development seed and direct database access.
+M5 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
+one, and — depending on their role — list, add, promote, demote and remove members or leave, all
+behind a reusable membership gate. The Angular workspace list, its create form, the detail header and
+the members panel are implemented; projects and tasks still have no endpoints. There is no
+registration: members are added by the email of an existing account, and email invitations are
+deferred, so the only ways to get an account today are the development seed and direct database
+access.
 
 ## Authentication boundary
 
@@ -17,7 +19,8 @@ account today are the development seed and direct database access.
   expired sessions, and rejects deactivated accounts. Handlers read `req.user`; they never parse the
   cookie themselves.
 - The middleware answers "who are you" (401). Authorization — "may this user touch this resource?" —
-  belongs to the feature and answers 403. M4 has no workspace resources yet, so 403 is not exercised.
+  belongs to the feature and answers 403. Workspace routes add that layer through the membership gate
+  described below.
 - Passwords use argon2id. Sessions use SHA-256 for the reason above: high-entropy secrets do not need a
   deliberately slow hash, and adding one to every authenticated request would tax the whole API.
 - Login failures are identical for an unknown email, a wrong password and a deactivated account, and
@@ -27,6 +30,28 @@ account today are the development seed and direct database access.
   15 minutes). The store is per process; moving to multiple API instances requires a shared store.
 - Session lifetime is absolute (7 days by default) with no sliding renewal. The database row is the only
   clock the server trusts.
+
+## Workspace tenancy and authorization
+
+- `Membership` is the tenant boundary. Every workspace-scoped route mounts
+  `createRequireWorkspaceRole(minimum)`, which validates the id, loads the caller's membership by the
+  `(workspaceId, userId)` composite unique key, and attaches `req.membership = { workspaceId, role }`.
+  The gate is the only writer of that field, and mounting it is what earns a request workspace access.
+- The composite unique key makes the lookup one indexed query per request. A client-supplied
+  `workspaceId` is an address, never proof of access, and services never accept a role from the
+  request body.
+- A signed-in non-member receives **404 `WORKSPACE_NOT_FOUND`**, not 403, so workspace ids cannot be
+  probed. **403 `FORBIDDEN`** is reserved for a member whose role is too low.
+- Roles form a strict hierarchy: `OWNER` (3) > `ADMIN` (2) > `MEMBER` (1). Acting on a member or
+  granting a role requires a higher rank, except that an `OWNER` may grant `OWNER`. The full matrix
+  is in [permissions.md](permissions.md).
+- The last-owner invariant — a workspace always keeps at least one `OWNER` — is enforced in the
+  service layer. Its count-then-write check runs inside a transaction but is not atomic
+  under true concurrency; a database-level guard is deferred until there is evidence it is needed
+  ([ADR 0008](decisions/0008-workspace-tenancy-and-roles.md)).
+- Membership management endpoints (listing, adding, changing a role, removing or leaving) and the
+  members panel are implemented. The client hides controls the caller's role cannot use, but every
+  write is still re-checked by the service.
 
 ## Boundaries
 
@@ -49,10 +74,11 @@ backend/
   src/lib/               Logger, HttpError, Prisma client, password hashing, session tokens
   src/middleware/        Error handler, 404 fallback, requireAuth, rate limiters
   src/modules/auth/      Login/logout/me, credential checks, session create/resolve/revoke
+  src/modules/workspaces/ Workspace CRUD, membership management, role ranks, slug helpers and the tenancy gate
   src/modules/<domain>/  Route + controller (and services/data access when needed)
   src/routes/index.ts    createApiRouter(env) mounts module routers under /api
   src/test/db/           Integration tests that need a live PostgreSQL
-  prisma/seed.ts         Development-only demo account; refuses to run in production
+  prisma/seed.ts         Development-only demo and teammate accounts; refuses to run in production
 ```
 
 Rules:
@@ -89,7 +115,7 @@ Rules:
   deleted on sign-out and cascades when its user row is removed.
 - `User.deactivatedAt` is checked by `requireAuth` on every request, so deactivation takes effect even
   if a session row still exists.
-- Expired session rows are not swept automatically in M4. They are small and ignored by lookups; a
+- Expired session rows are not swept automatically today. They are small and ignored by lookups; a
   cleanup job becomes worthwhile once the table grows.
 - **Projects are archived, tasks are soft-deleted**; neither has a delete path
   ([ADR 0005](decisions/0005-no-hard-deletes.md)). Every task query must filter `deletedAt: null`.
@@ -106,7 +132,7 @@ npm run dev:backend            # expects PostgreSQL from docker compose
 npm run db:generate -w backend # regenerate the typed client after a schema change
 npm run db:migrate -w backend  # create and apply a migration during development
 npm run db:deploy -w backend   # apply committed migrations, no schema authoring
-npm run db:seed -w backend     # create or refresh demo@worknest.local (development only)
+npm run db:seed -w backend     # create or refresh the two development accounts
 npm run test:db -w backend     # migrate worknest_test, then run *.db.test.ts
 ```
 
@@ -122,10 +148,11 @@ frontend/src/
   app/app.routes.ts          Lazy routes, guarded by auth/guest guards
   app/core/auth/             Session state, HTTP calls, guards, error mapping
   app/core/health/           Health-check HTTP service
+  app/core/workspaces/       Workspace HTTP contract and error mapping
   app/features/auth/         Login page
-  app/features/home/         Temporary signed-in screen
   app/features/system-status/ API diagnostics page
-  app/shared/ui/             Button, badge, text-field primitives
+  app/features/workspaces/   Workspace list and detail pages, including the members panel
+  app/shared/ui/             Button, badge, text-field, select-field primitives
   styles.css                 Global reset and focus behaviour
   styles/tokens.css          Design tokens
 ```
@@ -160,6 +187,7 @@ permissions — is mapped in [orchestration.md](orchestration.md). The executabl
 - Projects and tasks are never hard-deleted: [ADR 0005](decisions/0005-no-hard-deletes.md)
 - Accounts are deactivated, not deleted: [ADR 0006](decisions/0006-user-deactivation.md)
 - Database-backed opaque session tokens: [ADR 0007](decisions/0007-sessions.md)
+- Workspace tenancy and role hierarchy: [ADR 0008](decisions/0008-workspace-tenancy-and-roles.md)
 
 ## Decisions still open
 
