@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Env } from '../config/env.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { createWorkspacesRouter } from '../modules/workspaces/workspaces.routes.js';
 
 /**
  * Everything mounted here is served under `/api`.
@@ -15,6 +16,7 @@ export function createApiRouter(env: Env): Router {
 
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter(env));
+  router.use('/workspaces', createWorkspacesRouter(env));
 
   return router;
 }
