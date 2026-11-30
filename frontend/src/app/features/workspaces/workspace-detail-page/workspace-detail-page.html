@@ -1,0 +1,225 @@
+<main class="page">
+  @if (loading()) {
+    <p class="state" role="status" aria-live="polite">Loading workspace…</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state state--error" role="alert">
+      <h1>Workspace unavailable</h1>
+      <p>{{ message }}</p>
+
+      <div class="state__actions">
+        @if (!notFound()) {
+          <button wn-button type="button" variant="secondary" (click)="retry()">Try again</button>
+        }
+
+        <a class="page__link" routerLink="/">← Back to workspaces</a>
+      </div>
+    </div>
+  } @else if (workspace(); as currentWorkspace) {
+    <header class="workspace">
+      <p class="eyebrow">Workspace</p>
+      <h1>{{ currentWorkspace.name }}</h1>
+
+      <div class="workspace__meta">
+        <span wn-badge [tone]="roleTone(currentWorkspace.role)">
+          {{ roleLabel(currentWorkspace.role) }}
+        </span>
+        <span class="workspace__count">{{ memberLabel(currentWorkspace.memberCount) }}</span>
+      </div>
+
+      <p class="workspace__slug">{{ currentWorkspace.slug }}</p>
+    </header>
+
+    <section class="members" aria-labelledby="members-heading">
+      <div class="members__header">
+        <h2 id="members-heading">Members</h2>
+
+        @if (canLeave()) {
+          <div class="members__leave">
+            <button
+              wn-button
+              type="button"
+              [variant]="confirmingLeave() ? 'danger' : 'secondary'"
+              [disabled]="pendingUserId() !== null || leaving()"
+              (click)="confirmingLeave() ? confirmLeave() : askLeave()"
+            >
+              {{ leaving() ? 'Leaving…' : confirmingLeave() ? 'Confirm leave' : 'Leave workspace' }}
+            </button>
+
+            @if (confirmingLeave()) {
+              <button
+                wn-button
+                type="button"
+                variant="secondary"
+                [disabled]="leaving()"
+                (click)="cancelLeave()"
+              >
+                Cancel
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (isSoleOwner()) {
+        <p class="members__hint">
+          You are the only owner. Promote someone else before leaving this workspace.
+        </p>
+      }
+
+      @if (confirmingLeave()) {
+        <p class="confirm" role="status">
+          Leave this workspace? You will lose access until someone adds you again.
+        </p>
+      }
+
+      @if (canAddMembers()) {
+        <form class="add-member" [formGroup]="form" (ngSubmit)="addMember()" novalidate>
+          <h3 class="add-member__title">Add a member</h3>
+
+          @if (addError(); as message) {
+            <p class="notice notice--error" role="alert">{{ message }}</p>
+          }
+
+          <wn-text-field
+            formControlName="email"
+            label="Email"
+            type="email"
+            hint="They need an existing active account."
+            [error]="emailError()"
+          />
+
+          <wn-select-field
+            id="add-member-role"
+            label="Role"
+            [options]="addRoleOptions()"
+            [value]="addRole()"
+            (valueChange)="setAddRole($event)"
+          />
+
+          <button wn-button type="submit" class="add-member__submit" [disabled]="adding()">
+            {{ adding() ? 'Adding…' : 'Add member' }}
+          </button>
+        </form>
+      }
+
+      @if (membersLoading()) {
+        <p class="state" role="status" aria-live="polite">Loading members…</p>
+      } @else if (membersError(); as message) {
+        <div class="state state--error" role="alert">
+          <p>{{ message }}</p>
+          <button wn-button type="button" variant="secondary" (click)="retryMembers()">
+            Try again
+          </button>
+        </div>
+      } @else {
+        @if (memberError(); as message) {
+          <p class="notice notice--error" role="alert">{{ message }}</p>
+        }
+
+        @if (members().length === 1) {
+          <p class="members__hint">You're the only member. Add a teammate to collaborate.</p>
+        }
+
+        <div class="members__scroll" role="region" aria-labelledby="members-heading" tabindex="0">
+          <table class="members__table" aria-labelledby="members-heading">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Joined</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (member of members(); track member.userId) {
+                <tr>
+                  <th scope="row">
+                    {{ member.displayName }}
+                    @if (isCurrentUser(member)) {
+                      <span class="members__you">(you)</span>
+                    }
+                  </th>
+                  <td>{{ member.email }}</td>
+                  <td>
+                    <span wn-badge [tone]="roleTone(member.role)">{{
+                      roleLabel(member.role)
+                    }}</span>
+                  </td>
+                  <td>{{ joinedLabel(member.joinedAt) }}</td>
+                  <td class="members__actions">
+                    @if (canManage(member)) {
+                      @if (canChangeRole(member)) {
+                        <wn-select-field
+                          [id]="'member-role-' + member.userId"
+                          [label]="'Role for ' + member.displayName"
+                          [options]="roleOptionsFor(member)"
+                          [value]="member.role"
+                          [disabled]="pendingUserId() !== null"
+                          (valueChange)="changeRole(member, $event)"
+                        />
+                      }
+
+                      @if (confirmingUserId() === member.userId) {
+                        <span class="confirm-inline">
+                          Remove {{ member.displayName }}? This cannot be undone.
+                        </span>
+                      }
+
+                      <button
+                        wn-button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        [disabled]="pendingUserId() !== null"
+                        [attr.aria-label]="
+                          confirmingUserId() === member.userId
+                            ? 'Confirm remove ' + member.displayName
+                            : 'Remove ' + member.displayName
+                        "
+                        (click)="
+                          confirmingUserId() === member.userId
+                            ? confirmRemove(member)
+                            : askRemove(member)
+                        "
+                      >
+                        {{
+                          pendingUserId() === member.userId
+                            ? 'Removing…'
+                            : confirmingUserId() === member.userId
+                              ? 'Confirm remove'
+                              : 'Remove'
+                        }}
+                      </button>
+
+                      @if (confirmingUserId() === member.userId) {
+                        <button
+                          wn-button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          [disabled]="pendingUserId() === member.userId"
+                          [attr.aria-label]="'Cancel removing ' + member.displayName"
+                          (click)="cancelRemove()"
+                        >
+                          Cancel
+                        </button>
+                      }
+                    } @else {
+                      <span class="members__muted" aria-hidden="true">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <p class="page__back">
+      <a class="page__link" routerLink="/">← Back to workspaces</a>
+    </p>
+  }
+</main>
