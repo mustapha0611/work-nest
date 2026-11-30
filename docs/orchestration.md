@@ -160,3 +160,6 @@ docs/
 - **Cycle limit** — three failed implement → validate → review cycles set the phase to `blocked`.
 - **Docs duty** — behavior, architecture, or API contract changes update the relevant doc or add an
   ADR (`AGENTS.md §10`).
+- **QA guide duty** — after a significant chunk (a milestone or multi-phase feature), add or update
+  the guide under `docs/qa/` before approval (`AGENTS.md §8`). It is the manual smoke script, not a
+  replacement for automated tests.

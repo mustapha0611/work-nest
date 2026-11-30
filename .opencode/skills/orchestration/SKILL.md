@@ -74,9 +74,11 @@ One **cycle** is one implement → validate → review pass that ends in FAIL.
 10. On review FAIL: set `in_progress`, pass the findings to `implementer`, increment the cycle,
     re-validate, then re-review.
 11. Update `PROGRESS.md`: `reviewed`.
-12. Surface every SKIP and CONCERN to the user, then set `awaiting_approval`.
-13. Present the result, ask 2–4 understanding questions, and wait for explicit approval.
-14. On approval: `approved`, tick the checklist, move to the next phase.
+12. Ensure the chunk has a QA guide in `docs/qa/` (see `AGENTS.md` §8), linked from the milestone
+    docs. Unrun cases stay `NOT RUN`; every SKIP names its reason.
+13. Surface every SKIP and CONCERN to the user, then set `awaiting_approval`.
+14. Present the result, ask 2–4 understanding questions, and wait for explicit approval.
+15. On approval: `approved`, tick the checklist, move to the next phase.
 
 ## Evidence gate
 
