@@ -11,7 +11,18 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],
-    loadComponent: () => import('./features/home/home-page/home-page').then((m) => m.HomePage),
+    loadComponent: () =>
+      import('./features/workspaces/workspace-list-page/workspace-list-page').then(
+        (m) => m.WorkspaceListPage,
+      ),
+  },
+  {
+    path: 'workspaces/:workspaceId',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/workspaces/workspace-detail-page/workspace-detail-page').then(
+        (m) => m.WorkspaceDetailPage,
+      ),
   },
   {
     path: 'status',

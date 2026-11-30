@@ -1,0 +1,77 @@
+<main class="page">
+  <header class="page__header">
+    <p class="page__wordmark">WorkNest</p>
+
+    <div class="page__account">
+      @if (user(); as currentUser) {
+        <span class="page__name">{{ currentUser.displayName }}</span>
+      }
+
+      <button
+        wn-button
+        type="button"
+        variant="secondary"
+        (click)="signOut()"
+        [disabled]="signingOut()"
+      >
+        {{ signingOut() ? 'Signing out…' : 'Sign out' }}
+      </button>
+    </div>
+  </header>
+
+  @if (signOutError(); as message) {
+    <p class="notice notice--error" role="alert">{{ message }}</p>
+  }
+
+  <section class="page__body" aria-labelledby="workspaces-heading">
+    <div class="page__intro">
+      <h1 id="workspaces-heading">Your workspaces</h1>
+      <p class="lede">Open a workspace to work in it, or create a new one.</p>
+    </div>
+
+    <form class="create" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2 class="create__title">Create a workspace</h2>
+
+      @if (createError(); as message) {
+        <p class="notice notice--error" role="alert">{{ message }}</p>
+      }
+
+      <wn-text-field
+        formControlName="name"
+        label="Workspace name"
+        hint="2 to 80 characters"
+        [required]="true"
+        [error]="nameError()"
+      />
+
+      <button wn-button type="submit" class="create__submit" [disabled]="creating()">
+        {{ creating() ? 'Creating…' : 'Create workspace' }}
+      </button>
+    </form>
+
+    @if (loading()) {
+      <p class="state" role="status" aria-live="polite">Loading workspaces…</p>
+    } @else if (loadError(); as message) {
+      <div class="state state--error" role="alert">
+        <p>{{ message }}</p>
+        <button wn-button type="button" variant="secondary" (click)="retryLoad()">Try again</button>
+      </div>
+    } @else if (workspaces().length === 0) {
+      <p class="state">No workspaces yet. Create your first one.</p>
+    } @else {
+      <ul class="workspace-list">
+        @for (workspace of workspaces(); track workspace.id) {
+          <li class="workspace-list__item">
+            <a class="workspace" [routerLink]="['/workspaces', workspace.id]">
+              <span class="workspace__name">{{ workspace.name }}</span>
+              <span wn-badge [tone]="roleTone(workspace.role)">{{
+                roleLabel(workspace.role)
+              }}</span>
+              <span class="workspace__meta">{{ memberLabel(workspace.memberCount) }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>

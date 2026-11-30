@@ -1,0 +1,31 @@
+<div class="field">
+  <label class="field__label" [for]="id()">{{ label() }}</label>
+
+  <select
+    class="field__select"
+    [id]="id()"
+    [disabled]="disabled()"
+    [attr.aria-invalid]="errorMessage() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (change)="handleChange($event)"
+  >
+    @for (option of options(); track option.value) {
+      <!--
+        `[selected]` rather than `[value]` on the <select>: Angular sets a
+        property binding before the child options exist, which would reset the
+        value to the first option.
+      -->
+      <option [value]="option.value" [selected]="option.value === value()">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+
+  @if (hint(); as hintText) {
+    <p class="field__hint" [id]="id() + '-hint'">{{ hintText }}</p>
+  }
+
+  @if (errorMessage(); as errorText) {
+    <p class="field__error" [id]="id() + '-error'" role="alert">{{ errorText }}</p>
+  }
+</div>
