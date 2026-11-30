@@ -5,23 +5,27 @@ import { createPrismaClient } from '../src/lib/prisma.js';
 /**
  * Development seed.
  *
- * M4 adds sign-in but not registration — users will join through workspace
- * invitations in M5 — so this creates the one account needed to exercise the
- * login flow by hand. Integration tests do not use it; they create users
- * directly through Prisma.
+ * There is no registration: people join a workspace by being added to it, so
+ * exercising the membership screens by hand needs two accounts. The first
+ * signs in and owns a workspace; the second is the account being added.
+ *
+ * Integration tests do not use this seed; they create users directly through
+ * Prisma.
  *
  * Run with: npm run db:seed -w backend
  */
 
 const DEMO_EMAIL = 'demo@worknest.local';
 const DEMO_PASSWORD = 'worknest-demo';
+const TEAMMATE_EMAIL = 'teammate@worknest.local';
+const TEAMMATE_PASSWORD = 'worknest-teammate';
 
 async function main(): Promise<void> {
   const env = loadEnv();
 
   if (env.NODE_ENV === 'production') {
     throw new Error(
-      'Refusing to seed: this script creates an account with a publicly known password.',
+      'Refusing to seed: this script creates accounts with publicly known passwords.',
     );
   }
 
@@ -36,7 +40,22 @@ async function main(): Promise<void> {
       create: { email: DEMO_EMAIL, passwordHash, displayName: 'Demo User' },
     });
 
+    const teammatePasswordHash = await hashPassword(TEAMMATE_PASSWORD);
+
+    const teammate = await prisma.user.upsert({
+      where: { email: TEAMMATE_EMAIL },
+      update: { passwordHash: teammatePasswordHash },
+      create: {
+        email: TEAMMATE_EMAIL,
+        passwordHash: teammatePasswordHash,
+        displayName: 'Teammate User',
+      },
+    });
+
     console.log(`Seeded ${user.email} (password: ${DEMO_PASSWORD}). Local development only.`);
+    console.log(
+      `Seeded ${teammate.email} (password: ${TEAMMATE_PASSWORD}). Local development only.`,
+    );
   } finally {
     await prisma.$disconnect();
   }
