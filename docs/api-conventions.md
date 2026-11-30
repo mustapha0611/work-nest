@@ -43,7 +43,8 @@ Every error uses the same shape:
   validation issues).
 
 Implemented codes: `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`, `UNAUTHENTICATED`,
-`INVALID_CREDENTIALS`, `RATE_LIMITED`.
+`INVALID_CREDENTIALS`, `RATE_LIMITED`, `FORBIDDEN`, `WORKSPACE_NOT_FOUND`, `SLUG_TAKEN`,
+`USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`.
 
 ## Authentication
 
@@ -62,6 +63,20 @@ preserve it between requests.
   [ADR 0007](decisions/0007-sessions.md).
 - Sign-in is rate limited to 5 attempts per address and email, and 20 per address, per 15-minute
   window. Blocked requests return **429** with code `RATE_LIMITED`.
+
+## Workspace authorization
+
+Workspace routes require a session and then resolve the caller's `Membership` row. There is no
+client-supplied role or trusted `workspaceId`: the server looks the membership up on every request.
+
+- A missing, unknown or expired session is **401** `UNAUTHENTICATED`.
+- A signed-in caller who is not a member gets **404** `WORKSPACE_NOT_FOUND`, deliberately not 403: a
+  403 would confirm the workspace exists and let an outsider probe ids.
+- **403** `FORBIDDEN` means the caller is a member whose role is too low for the action. It is
+  returned by the route's minimum-role gate (for example a `MEMBER` calling the add-member endpoint,
+  which requires `ADMIN`) and by the service's grant and manage rules (for example an `ADMIN` trying
+  to grant `ADMIN` or `OWNER`).
+- The permission matrix per role lives in [permissions.md](permissions.md).
 
 ## Implemented endpoints
 
@@ -104,6 +119,99 @@ Revokes the current session and clears the cookie.
 - **204** — no body. The cookie is cleared even when there was no valid session.
 - Public and idempotent on purpose: a client whose session already expired must still be able to
   sign out.
+
+### `GET /api/workspaces`
+
+Lists the signed-in user's workspaces, newest first. The membership table is the tenant boundary, so
+a workspace the caller does not belong to cannot appear.
+
+- **200** — `{ data: { workspaces: [{ id, name, slug, role, memberCount, createdAt }] } }`
+- **401** `UNAUTHENTICATED` — no session.
+
+### `POST /api/workspaces`
+
+Creates a workspace and makes the caller its `OWNER` in the same transaction.
+
+```json
+{ "name": "Design team" }
+```
+
+- **201** — `{ data: { workspace: { id, name, slug, role, memberCount, createdAt } } }`. `role` is
+  `OWNER` and `memberCount` is 1.
+- **400** `INVALID_REQUEST` — name is not 2-80 characters after trimming.
+- **401** `UNAUTHENTICATED` — no session.
+- **409** `SLUG_TAKEN` — a unique slug could not be generated in five attempts.
+
+### `GET /api/workspaces/:workspaceId`
+
+Returns one workspace to a member. `role` is the caller's role in that workspace.
+
+- **200** — `{ data: { workspace: { id, name, slug, role, memberCount, createdAt } } }`
+- **400** `INVALID_REQUEST` — `workspaceId` is not a UUID.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+
+### `GET /api/workspaces/:workspaceId/members`
+
+Lists the members of a workspace. Ordered by role rank (`OWNER`, `ADMIN`, `MEMBER`) and then by join
+date ascending.
+
+- **200** — `{ data: { members: [{ userId, email, displayName, role, joinedAt }] } }`
+- **400** `INVALID_REQUEST` — `workspaceId` is not a UUID.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+
+### `POST /api/workspaces/:workspaceId/members`
+
+Adds an existing, active account to the workspace. `role` is optional and defaults to `MEMBER`; the
+email is trimmed and lower-cased before lookup.
+
+```json
+{ "email": "sam@example.com", "role": "MEMBER" }
+```
+
+- **201** — `{ data: { member: { userId, email, displayName, role, joinedAt } } }`
+- **400** `INVALID_REQUEST` — malformed email, unknown role, or malformed `workspaceId`.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER` (the route requires `ADMIN`), or an `ADMIN` is
+  trying to grant `ADMIN` or `OWNER`. The grant rule is checked before the user lookup, so a caller
+  cannot learn whether an email exists by asking for a role they may not grant.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+- **404** `USER_NOT_FOUND` — no active account matches the email. Unknown and deactivated accounts
+  answer the same way, so the endpoint cannot reveal account state.
+- **409** `ALREADY_MEMBER` — the account already belongs to the workspace. This also covers a
+  concurrent double-add, which the unique `(workspaceId, userId)` key rejects.
+
+### `PATCH /api/workspaces/:workspaceId/members/:userId`
+
+Changes one member's role. A user may never change their own role.
+
+```json
+{ "role": "ADMIN" }
+```
+
+- **200** — `{ data: { member: { userId, email, displayName, role, joinedAt } } }`
+- **400** `INVALID_REQUEST` — malformed `workspaceId` or `userId`, or an unknown role.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is changing their own role, the target's current role is at or
+  above the caller's rank, or the caller cannot grant the requested role.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+- **404** `MEMBER_NOT_FOUND` — the target user has no membership in the workspace.
+- **409** `LAST_OWNER` — the change would leave the workspace without an owner. This is reserved for
+  a future ownership-transfer flow: under the current strict hierarchy, owner demotions are already
+  refused with `403`.
+
+### `DELETE /api/workspaces/:workspaceId/members/:userId`
+
+Removes a membership. A member may remove themselves (leave), subject to the last-owner rule.
+
+- **204** — no body.
+- **400** `INVALID_REQUEST` — malformed `workspaceId` or `userId`.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is removing somebody at or above their own role.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+- **404** `MEMBER_NOT_FOUND` — the target user has no membership in the workspace.
+- **409** `LAST_OWNER` — leaving would leave the workspace without an owner.
 
 ## Rules for new endpoints
 
