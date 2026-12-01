@@ -26,6 +26,8 @@ They are not API documentation. For the current system shape, read
 | [06-exercises.md](06-exercises.md)                                       | Reversible experiments and review questions                                |
 | [07-workspaces-and-authorization.md](07-workspaces-and-authorization.md) | Tenancy, 404 versus 403, server-side role rules, last-owner invariant      |
 | [07-exercises.md](07-exercises.md)                                       | Membership experiments: probe access, break ordering, test the last owner  |
+| [08-projects-and-lifecycle.md](08-projects-and-lifecycle.md)             | Child resources, scope-first queries, archive versus delete, filters       |
+| [08-exercises.md](08-exercises.md)                                       | Project experiments: cross-tenant probes, role gates, idempotent lifecycle |
 
 ## Code example style
 
@@ -41,5 +43,5 @@ these rules:
 
 ## Scope
 
-M5 (workspaces, membership and roles) as of 2026-11-30. Notes are added per milestone rather than
-written up front; anything not yet implemented is described as a gap, not as a feature.
+M6 (projects) as of 2026-12-01. Notes are added per milestone rather than written up front; anything
+not yet implemented is described as a gap, not as a feature.

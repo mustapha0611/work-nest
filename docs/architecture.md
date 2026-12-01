@@ -2,13 +2,14 @@
 
 ## Current status
 
-M5 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
+M6 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
 one, and — depending on their role — list, add, promote, demote and remove members or leave, all
-behind a reusable membership gate. The Angular workspace list, its create form, the detail header and
-the members panel are implemented; projects and tasks still have no endpoints. There is no
-registration: members are added by the email of an existing account, and email invitations are
-deferred, so the only ways to get an account today are the development seed and direct database
-access.
+behind a reusable membership gate. Inside a workspace, members can list and read projects, and an
+`ADMIN` or `OWNER` can create, edit, archive and restore them. The Angular workspace list, its create
+form, the detail header, the members panel and the projects section are implemented, along with a
+project detail route; tasks still have no endpoints. There is no registration: members are added by
+the email of an existing account, and email invitations are deferred, so the only ways to get an
+account today are the development seed and direct database access.
 
 ## Authentication boundary
 
@@ -53,6 +54,20 @@ access.
   members panel are implemented. The client hides controls the caller's role cannot use, but every
   write is still re-checked by the service.
 
+## Projects
+
+- Project routes are mounted under `/api/workspaces/:workspaceId/projects` with
+  `Router({ mergeParams: true })`, so `:workspaceId` reaches the same membership gate. A project
+  route therefore has two proofs before it runs: a valid session and a membership row.
+- The gate's `workspaceId` is the only scope a query uses. A project id from another workspace is
+  **404 `PROJECT_NOT_FOUND`**, never 403, so project ids cannot be probed across tenants.
+- `MEMBER` may list and read. `ADMIN` and `OWNER` may create, edit, archive and restore; the route
+  gate enforces the minimum role and the service trusts `req.membership.role`.
+- Projects are archived, never deleted ([ADR 0005](decisions/0005-no-hard-deletes.md)). Archive sets
+  `status = ARCHIVED` and `archivedAt`; restore reverses both. Both actions are idempotent.
+- The list filter (`active`, `archived`, `all`) is a query concept, not a stored status. It is applied
+  after the workspace scope and results are capped at 100 until pagination is justified.
+
 ## Boundaries
 
 - `frontend/`: Angular application, UI behavior, and client-side state.
@@ -75,6 +90,7 @@ backend/
   src/middleware/        Error handler, 404 fallback, requireAuth, rate limiters
   src/modules/auth/      Login/logout/me, credential checks, session create/resolve/revoke
   src/modules/workspaces/ Workspace CRUD, membership management, role ranks, slug helpers and the tenancy gate
+  src/modules/projects/   Workspace-scoped project CRUD, status filter and archive/restore
   src/modules/<domain>/  Route + controller (and services/data access when needed)
   src/routes/index.ts    createApiRouter(env) mounts module routers under /api
   src/test/db/           Integration tests that need a live PostgreSQL
@@ -149,9 +165,11 @@ frontend/src/
   app/core/auth/             Session state, HTTP calls, guards, error mapping
   app/core/health/           Health-check HTTP service
   app/core/workspaces/       Workspace HTTP contract and error mapping
+  app/core/projects/         Project HTTP contract, models and error mapping
   app/features/auth/         Login page
   app/features/system-status/ API diagnostics page
   app/features/workspaces/   Workspace list and detail pages, including the members panel
+  app/features/projects/     Projects section and project detail page
   app/shared/ui/             Button, badge, text-field, select-field primitives
   styles.css                 Global reset and focus behaviour
   styles/tokens.css          Design tokens

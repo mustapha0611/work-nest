@@ -3,8 +3,8 @@
 A learning-first, production-minded team project and task management platform.
 
 The repository currently contains the application skeleton, the database schema, the authentication
-flow, and workspaces with membership and roles across API and Angular screens. Projects and tasks
-arrive in later milestones.
+flow, and workspaces with membership and roles across API and Angular screens. Workspace projects
+are implemented; tasks arrive in a later milestone.
 
 ## Stack
 
@@ -105,6 +105,11 @@ Role rules and refusal codes are in [Workspace permissions](docs/permissions.md)
 click-through, including the refusals the UI hides, is the
 [M5 QA guide](docs/qa/M5-workspaces.md).
 
+Inside a workspace, the **Projects** section lists active projects by default and offers an
+Active/Archived/All filter. An `ADMIN` or `OWNER` can create, edit, archive and restore; a `MEMBER`
+can view. Projects are archived, never deleted. The manual path is the
+[M6 QA guide](docs/qa/M6-projects.md).
+
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
 
@@ -137,13 +142,13 @@ docs/                   Architecture, API conventions, design system, permission
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-conventions.md)
 - [Design system](docs/design-system.md)
-- [QA guides](docs/qa/README.md) — manual verification scripts, starting with M5
+- [QA guides](docs/qa/README.md) — manual verification scripts, one per milestone
 - [Decision records](docs/decisions/)
 - [Learning notes](docs/learning/README.md) — why the code is shaped this way, plus exercises
 
 ## Roadmap
 
-M5 is complete. M6 (projects) is next; the table lists the intended scope of each milestone.
+M6 is complete. M7 (tasks) is next; the table lists the intended scope of each milestone.
 
 | Milestone | Scope                                                       |
 | --------- | ----------------------------------------------------------- |

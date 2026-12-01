@@ -44,7 +44,7 @@ Every error uses the same shape:
 
 Implemented codes: `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`, `UNAUTHENTICATED`,
 `INVALID_CREDENTIALS`, `RATE_LIMITED`, `FORBIDDEN`, `WORKSPACE_NOT_FOUND`, `SLUG_TAKEN`,
-`USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`.
+`USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`, `PROJECT_NOT_FOUND`.
 
 ## Authentication
 
@@ -212,6 +212,78 @@ Removes a membership. A member may remove themselves (leave), subject to the las
 - **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
 - **404** `MEMBER_NOT_FOUND` — the target user has no membership in the workspace.
 - **409** `LAST_OWNER` — leaving would leave the workspace without an owner.
+
+### `GET /api/workspaces/:workspaceId/projects`
+
+Lists projects in a workspace. `status` is `active` (default), `archived` or `all`. Results are
+ordered by `createdAt` descending and capped at 100; pagination is deferred until the UI needs it.
+
+- **200** — `{ data: { projects: [{ id, name, description, status, archivedAt, createdAt, updatedAt }] } }`
+- **400** `INVALID_REQUEST` — malformed `workspaceId` or an unknown `status` value.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+
+### `POST /api/workspaces/:workspaceId/projects`
+
+Creates a project. Requires `ADMIN` or `OWNER`.
+
+```json
+{ "name": "Website redesign", "description": "Q1 launch" }
+```
+
+- **201** — `{ data: { project: { id, name, description, status, archivedAt, createdAt, updatedAt } } }`
+- **400** `INVALID_REQUEST` — name is not 2-80 characters after trimming, description exceeds 500, or
+  an id is malformed.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER`.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+
+### `GET /api/workspaces/:workspaceId/projects/:projectId`
+
+Returns one project. Requires `MEMBER`.
+
+- **200** — `{ data: { project: { id, name, description, status, archivedAt, createdAt, updatedAt } } }`
+- **400** `INVALID_REQUEST` — malformed `workspaceId` or `projectId`.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+- **404** `PROJECT_NOT_FOUND` — no such project in this workspace.
+
+### `PATCH /api/workspaces/:workspaceId/projects/:projectId`
+
+Updates the name and/or description. Requires `ADMIN` or `OWNER`. An explicit `null` description
+clears it; an omitted field is left unchanged.
+
+```json
+{ "name": "Website redesign v2", "description": null }
+```
+
+- **200** — the updated project.
+- **400** `INVALID_REQUEST` — an empty body, an invalid name or description, or a malformed id.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER`.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
+
+### `POST /api/workspaces/:workspaceId/projects/:projectId/archive`
+
+Archives a project and sets `archivedAt`. Requires `ADMIN` or `OWNER`. Archiving an archived project
+is idempotent and keeps the original timestamp.
+
+- **200** — the archived project.
+- **400** `INVALID_REQUEST` — malformed id.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER`.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
+
+### `POST /api/workspaces/:workspaceId/projects/:projectId/restore`
+
+Returns an archived project to the active list and clears `archivedAt`. Requires `ADMIN` or `OWNER`.
+Restoring an active project is idempotent.
+
+- **200** — the restored project.
+- **400** `INVALID_REQUEST` — malformed id.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER`.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
 
 ## Rules for new endpoints
 

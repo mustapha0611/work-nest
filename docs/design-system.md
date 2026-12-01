@@ -2,15 +2,25 @@
 
 ## Status
 
-M5. The token layer lives in `frontend/src/styles/tokens.css`, and the first three primitives live in
+M6. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
 `frontend/src/app/shared/ui/`:
 
 - `button[wn-button]` — primary, secondary, ghost and danger actions.
 - `span[wn-badge]` — short status labels.
 - `wn-text-field` — a labelled input that works with Angular reactive forms.
+- `wn-select-field` — a labelled native `<select>` for small local choices.
 
-The login screen, the workspace list and detail pages, and the diagnostics page compose these
-primitives. New primitives are added when a milestone needs them, not up front.
+The login screen, the workspace list and detail pages, the projects section, the project detail page
+and the diagnostics page compose these primitives. New primitives are added when a milestone needs
+them, not up front.
+
+## Projects section
+
+The projects section is a feature composition, not a new primitive: a header with the status filter,
+an optional create form, and a list of project cards. Each card uses the badge for `Active`/`Archived`
+and a text link for the project name. Archive and restore are `danger`/`secondary` buttons with an
+inline confirmation, matching the member-removal pattern; the label always names the action so colour
+is never the only signal. Plain members see the filter and the cards but no form or action buttons.
 
 ## Principles
 
