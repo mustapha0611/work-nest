@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Env } from '../config/env.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { createProjectsRouter } from '../modules/projects/projects.routes.js';
 import { createWorkspacesRouter } from '../modules/workspaces/workspaces.routes.js';
 
 /**
@@ -16,6 +17,9 @@ export function createApiRouter(env: Env): Router {
 
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter(env));
+  // Projects are nested under a workspace so the tenancy gate can approve the
+  // `:workspaceId` before any project handler runs.
+  router.use('/workspaces/:workspaceId/projects', createProjectsRouter(env));
   router.use('/workspaces', createWorkspacesRouter(env));
 
   return router;
