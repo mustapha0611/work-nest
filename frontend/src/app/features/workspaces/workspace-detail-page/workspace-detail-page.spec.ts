@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, type Observable, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService, type AuthUser } from '../../../core/auth/auth.service';
+import { ProjectService } from '../../../core/projects/project.service';
 import type {
   WorkspaceMember,
   WorkspaceRole,
@@ -84,6 +85,8 @@ describe('WorkspaceDetailPage', () => {
           provide: WorkspaceService,
           useValue: { get, getMembers, addMember, changeRole, removeMember },
         },
+        // The page renders the projects section, which owns its own requests.
+        { provide: ProjectService, useValue: { list: () => of([]) } },
         { provide: AuthService, useValue: { user: () => authUser } },
         {
           provide: ActivatedRoute,
@@ -272,7 +275,8 @@ describe('WorkspaceDetailPage', () => {
     const fixture = createPage();
 
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('select').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('select[id^="member-role-"]').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('#add-member-role')).toBeNull();
     expect(maybeButton(fixture, 'Remove')).toBeUndefined();
     expect(text(fixture)).toContain('Sam');
     expect(text(fixture)).toContain('(you)');

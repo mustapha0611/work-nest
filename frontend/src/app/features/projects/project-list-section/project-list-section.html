@@ -1,0 +1,132 @@
+<section class="projects" aria-labelledby="projects-heading">
+  <div class="projects__header">
+    <h2 id="projects-heading">Projects</h2>
+
+    <wn-select-field
+      [id]="'project-filter'"
+      label="Show"
+      [options]="filterOptions"
+      [value]="filter()"
+      (valueChange)="setFilter($event)"
+    />
+  </div>
+
+  @if (canManage()) {
+    <form class="project-form" [formGroup]="form" (ngSubmit)="createProject()" novalidate>
+      <h3 class="project-form__title">New project</h3>
+
+      @if (createError(); as message) {
+        <p class="notice notice--error" role="alert">{{ message }}</p>
+      }
+
+      <wn-text-field
+        formControlName="name"
+        label="Name"
+        hint="2 to 80 characters."
+        [error]="nameError()"
+      />
+
+      <wn-text-field
+        formControlName="description"
+        label="Description (optional)"
+        hint="Up to 500 characters."
+        [error]="descriptionError()"
+      />
+
+      <button wn-button type="submit" class="project-form__submit" [disabled]="submitting()">
+        {{ submitting() ? 'Creating…' : 'Create project' }}
+      </button>
+    </form>
+  }
+
+  @if (loading()) {
+    <p class="state" role="status" aria-live="polite">Loading projects…</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state state--error" role="alert">
+      <p>{{ message }}</p>
+      <button wn-button type="button" variant="secondary" (click)="retry()">Try again</button>
+    </div>
+  } @else {
+    @if (actionError(); as message) {
+      <p class="notice notice--error" role="alert">{{ message }}</p>
+    }
+
+    @if (projects().length === 0) {
+      <p class="state">{{ emptyMessage() }}</p>
+    } @else {
+      <ul class="projects__list">
+        @for (project of projects(); track project.id) {
+          <li class="project">
+            <div class="project__main">
+              <a
+                class="project__name"
+                [routerLink]="['/workspaces', workspaceId(), 'projects', project.id]"
+              >
+                {{ project.name }}
+              </a>
+              <span wn-badge [tone]="statusTone(project.status)">{{
+                statusLabel(project.status)
+              }}</span>
+            </div>
+
+            @if (project.description) {
+              <p class="project__description">{{ project.description }}</p>
+            }
+
+            <p class="project__meta">Created {{ createdLabel(project.createdAt) }}</p>
+
+            @if (canManage()) {
+              <div class="project__actions">
+                @if (confirmingId() === project.id) {
+                  <span class="project__confirm">
+                    {{
+                      project.status === 'ACTIVE'
+                        ? 'Archive this project? It moves out of the active list.'
+                        : 'Restore this project to the active list?'
+                    }}
+                  </span>
+                }
+
+                <button
+                  wn-button
+                  type="button"
+                  size="sm"
+                  [variant]="confirmingId() === project.id ? 'danger' : 'secondary'"
+                  [disabled]="pendingId() !== null"
+                  (click)="
+                    confirmingId() === project.id ? confirmAction(project) : askAction(project)
+                  "
+                >
+                  {{
+                    pendingId() === project.id
+                      ? 'Saving…'
+                      : confirmingId() === project.id
+                        ? project.status === 'ACTIVE'
+                          ? 'Confirm archive'
+                          : 'Confirm restore'
+                        : project.status === 'ACTIVE'
+                          ? 'Archive'
+                          : 'Restore'
+                  }}
+                </button>
+
+                @if (confirmingId() === project.id) {
+                  <button
+                    wn-button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    [disabled]="pendingId() === project.id"
+                    (click)="cancelAction()"
+                  >
+                    Cancel
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
