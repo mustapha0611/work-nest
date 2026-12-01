@@ -25,6 +25,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'workspaces/:workspaceId/projects/:projectId',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/projects/project-detail-page/project-detail-page').then(
+        (m) => m.ProjectDetailPage,
+      ),
+  },
+  {
     path: 'status',
     loadComponent: () =>
       import('./features/system-status/system-status-page').then((m) => m.SystemStatusPage),

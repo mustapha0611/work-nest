@@ -218,6 +218,11 @@
       }
     </section>
 
+    <wn-project-list-section
+      [workspaceId]="currentWorkspace.id"
+      [callerRole]="currentWorkspace.role"
+    />
+
     <p class="page__back">
       <a class="page__link" routerLink="/">← Back to workspaces</a>
     </p>

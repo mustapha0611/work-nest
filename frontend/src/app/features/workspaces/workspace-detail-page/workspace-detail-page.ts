@@ -29,6 +29,7 @@ import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { SelectField, type SelectOption } from '../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../shared/ui/text-field/text-field';
+import { ProjectListSection } from '../../projects/project-list-section/project-list-section';
 
 const NOT_FOUND_MESSAGE = 'Workspace not found, or you no longer have access.';
 
@@ -80,7 +81,15 @@ function toRoleOption(role: WorkspaceRole): SelectOption {
  */
 @Component({
   selector: 'wn-workspace-detail-page',
-  imports: [ReactiveFormsModule, RouterLink, Badge, Button, SelectField, TextField],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Badge,
+    Button,
+    SelectField,
+    TextField,
+    ProjectListSection,
+  ],
   templateUrl: './workspace-detail-page.html',
   styleUrl: './workspace-detail-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,7 +102,7 @@ export class WorkspaceDetailPage implements OnInit {
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   // No `withComponentInputBinding` in this app, so the snapshot is the source.
-  private readonly workspaceId = this.route.snapshot.paramMap.get('workspaceId');
+  protected readonly workspaceId = this.route.snapshot.paramMap.get('workspaceId');
 
   protected readonly workspace = signal<WorkspaceSummary | null>(null);
   protected readonly loading = signal(true);

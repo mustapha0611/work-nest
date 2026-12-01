@@ -1,0 +1,60 @@
+<main class="page">
+  @if (loading()) {
+    <p class="state" role="status" aria-live="polite">Loading project…</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state state--error" role="alert">
+      <h1>Project unavailable</h1>
+      <p>{{ message }}</p>
+
+      <div class="state__actions">
+        @if (!notFound()) {
+          <button wn-button type="button" variant="secondary" (click)="retry()">Try again</button>
+        }
+
+        <a class="page__link" [routerLink]="workspaceLink()">← Back to workspace</a>
+      </div>
+    </div>
+  } @else if (project(); as currentProject) {
+    <header class="project">
+      <p class="eyebrow">Project</p>
+      <h1>{{ currentProject.name }}</h1>
+
+      <div class="project__meta">
+        <span wn-badge [tone]="statusTone(currentProject.status)">{{
+          statusLabel(currentProject.status)
+        }}</span>
+      </div>
+    </header>
+
+    <section class="details" aria-labelledby="details-heading">
+      <h2 id="details-heading">Details</h2>
+
+      @if (currentProject.description) {
+        <p class="details__description">{{ currentProject.description }}</p>
+      } @else {
+        <p class="details__description details__description--empty">No description yet.</p>
+      }
+
+      <dl class="details__dates">
+        <div>
+          <dt>Created</dt>
+          <dd>{{ dateLabel(currentProject.createdAt) }}</dd>
+        </div>
+        <div>
+          <dt>Updated</dt>
+          <dd>{{ dateLabel(currentProject.updatedAt) }}</dd>
+        </div>
+        @if (currentProject.archivedAt) {
+          <div>
+            <dt>Archived</dt>
+            <dd>{{ dateLabel(currentProject.archivedAt) }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+
+    <p class="page__back">
+      <a class="page__link" [routerLink]="workspaceLink()">← Back to workspace</a>
+    </p>
+  }
+</main>
