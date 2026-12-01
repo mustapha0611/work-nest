@@ -4,9 +4,9 @@ Workspace access is decided on the server from the caller's `Membership` row. Th
 controls, but the API is the authority: a workspace-scoped handler only runs after the request has
 passed the membership gate described in [ADR 0008](decisions/0008-workspace-tenancy-and-roles.md).
 
-**Status:** implemented. Every row below is enforced by the workspace and membership API;
-`backend/src/test/db/workspaces.db.test.ts` covers representative cases from each rule rather than
-every cell.
+**Status:** implemented. Every row below is enforced by the workspace, membership and project API;
+`backend/src/test/db/workspaces.db.test.ts` and `backend/src/test/db/projects.db.test.ts` cover
+representative cases from each rule rather than every cell.
 
 Role ranks: `MEMBER` 1, `ADMIN` 2, `OWNER` 3. ✅ allowed; ❌ refused with `403 FORBIDDEN`.
 
@@ -61,3 +61,25 @@ demotion guard that returns `409 LAST_OWNER` is defence in depth for a future ow
 flow. The check counts owners and then writes inside one transaction, which is not atomic under
 true concurrency; the limitation and its remedy are recorded in ADR 0008. When a workspace has more
 than one owner, one may leave, and the remaining owner is then protected by the same rule.
+
+## Projects
+
+Projects are workspace-scoped child resources, so they reuse the same membership gate and the same
+404-versus-403 split. The caller's role is loaded from `Membership` on every request; the client
+never sends a role.
+
+| Action                            | MEMBER | ADMIN | OWNER |
+| --------------------------------- | ------ | ----- | ----- |
+| View projects and project detail  | ✅     | ✅    | ✅    |
+| Create a project                  | ❌     | ✅    | ✅    |
+| Edit a project's name/description | ❌     | ✅    | ✅    |
+| Archive a project                 | ❌     | ✅    | ✅    |
+| Restore an archived project       | ❌     | ✅    | ✅    |
+| Delete a project                  | ❌     | ❌    | ❌    |
+
+- A project id that belongs to another workspace answers **404 `PROJECT_NOT_FOUND`**, exactly like an
+  id that does not exist, so project ids cannot be probed across tenants.
+- Projects are archived, never deleted ([ADR 0005](decisions/0005-no-hard-deletes.md)). Archiving and
+  restoring are idempotent.
+- The `status` filter (`active`, `archived`, `all`) narrows a list; it never widens access. The
+  workspace scope is applied before the filter.
