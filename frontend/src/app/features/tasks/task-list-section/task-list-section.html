@@ -1,0 +1,204 @@
+<section class="tasks" aria-labelledby="tasks-heading">
+  <div class="tasks__header">
+    <h2 id="tasks-heading">Tasks</h2>
+
+    @if (!loading() && !errorMessage()) {
+      <span class="tasks__count">
+        {{ tasks().length }} {{ tasks().length === 1 ? 'task' : 'tasks' }}
+      </span>
+    }
+  </div>
+
+  <div class="tasks__filters">
+    <wn-select-field
+      [id]="'task-filter-status'"
+      label="Status"
+      [options]="statusFilterOptions"
+      [value]="statusFilter()"
+      (valueChange)="setStatusFilter($event)"
+    />
+
+    <wn-select-field
+      [id]="'task-filter-priority'"
+      label="Priority"
+      [options]="priorityFilterOptions"
+      [value]="priorityFilter()"
+      (valueChange)="setPriorityFilter($event)"
+    />
+
+    <wn-select-field
+      [id]="'task-filter-assignee'"
+      label="Assignee"
+      [options]="assigneeFilterOptions()"
+      [value]="assigneeFilter()"
+      (valueChange)="setAssigneeFilter($event)"
+    />
+  </div>
+
+  @if (projectStatus() === 'ARCHIVED') {
+    <p class="notice notice--muted" role="status">
+      This project is archived. Restore it to change tasks.
+    </p>
+  }
+
+  @if (canMutate()) {
+    <form class="task-form" [formGroup]="form" (ngSubmit)="createTask()" novalidate>
+      <h3 class="task-form__title">New task</h3>
+
+      @if (createError(); as message) {
+        <p class="notice notice--error" role="alert">{{ message }}</p>
+      }
+
+      <wn-text-field
+        formControlName="title"
+        label="Title"
+        hint="2 to 200 characters."
+        [error]="titleError()"
+      />
+
+      <wn-text-field
+        formControlName="description"
+        label="Description (optional)"
+        hint="Up to 2000 characters."
+        [error]="descriptionError()"
+      />
+
+      <div class="task-form__row">
+        <wn-select-field
+          [id]="'task-form-priority'"
+          label="Priority"
+          [options]="priorityOptions"
+          [value]="form.controls.priority.value"
+          (valueChange)="setFormPriority($event)"
+        />
+
+        <wn-text-field formControlName="dueDate" type="date" label="Due date (optional)" />
+
+        <wn-select-field
+          [id]="'task-form-assignee'"
+          label="Assignee"
+          [options]="assigneeFormOptions()"
+          [value]="form.controls.assigneeId.value"
+          (valueChange)="setFormAssignee($event)"
+        />
+      </div>
+
+      <button wn-button type="submit" class="task-form__submit" [disabled]="submitting()">
+        {{ submitting() ? 'Creating…' : 'Create task' }}
+      </button>
+    </form>
+  }
+
+  @if (loading()) {
+    <p class="state" role="status" aria-live="polite">Loading tasks…</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state state--error" role="alert">
+      <p>{{ message }}</p>
+      <button wn-button type="button" variant="secondary" (click)="retry()">Try again</button>
+    </div>
+  } @else {
+    @if (actionError(); as message) {
+      <p class="notice notice--error" role="alert">{{ message }}</p>
+    }
+
+    @if (tasks().length === 0) {
+      <p class="state">{{ emptyMessage() }}</p>
+    } @else {
+      <ul class="tasks__list">
+        @for (task of tasks(); track task.id) {
+          <li class="task" [class.task--done]="task.status === 'DONE'">
+            <div class="task__head">
+              <h3 class="task__title">{{ task.title }}</h3>
+
+              <span wn-badge [tone]="task.status === 'DONE' ? 'success' : 'neutral'">
+                {{ statusLabel(task.status) }}
+              </span>
+
+              @if (isOverdue(task)) {
+                <span wn-badge tone="danger">Overdue</span>
+              }
+            </div>
+
+            @if (task.description) {
+              <p class="task__description">{{ task.description }}</p>
+            }
+
+            <p class="task__meta">
+              {{ task.assignee ? task.assignee.displayName : 'Unassigned' }}
+              @if (task.dueDate) {
+                · Due {{ dueLabel(task.dueDate) }}
+              }
+              · Created by {{ task.createdBy.displayName }} on
+              {{ createdLabel(task.createdAt) }}
+            </p>
+
+            @if (canMutate()) {
+              <div class="task__controls">
+                <wn-select-field
+                  [id]="'task-status-' + task.id"
+                  label="Status"
+                  [options]="statusOptions"
+                  [value]="task.status"
+                  [disabled]="pendingId() !== null"
+                  (valueChange)="changeStatus(task, $event)"
+                />
+
+                <wn-select-field
+                  [id]="'task-priority-' + task.id"
+                  label="Priority"
+                  [options]="priorityOptions"
+                  [value]="task.priority"
+                  [disabled]="pendingId() !== null"
+                  (valueChange)="changePriority(task, $event)"
+                />
+              </div>
+            } @else {
+              <p class="task__meta">Priority: {{ priorityLabel(task.priority) }}</p>
+            }
+
+            @if (canDelete()) {
+              <div class="task__actions">
+                @if (confirmingDeleteId() === task.id) {
+                  <span class="task__confirm">Delete this task?</span>
+
+                  <button
+                    wn-button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    [disabled]="pendingId() === task.id"
+                    (click)="confirmDelete(task)"
+                  >
+                    {{ pendingId() === task.id ? 'Deleting…' : 'Confirm delete' }}
+                  </button>
+
+                  <button
+                    wn-button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    [disabled]="pendingId() === task.id"
+                    (click)="cancelDelete()"
+                  >
+                    Cancel
+                  </button>
+                } @else {
+                  <button
+                    wn-button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    [disabled]="pendingId() !== null"
+                    (click)="askDelete(task)"
+                  >
+                    Delete
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

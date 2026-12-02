@@ -42,3 +42,16 @@ const ROLES: readonly WorkspaceRole[] = ['MEMBER', 'ADMIN', 'OWNER'];
 export function isWorkspaceRole(value: string): value is WorkspaceRole {
   return (ROLES as readonly string[]).includes(value);
 }
+
+/** The same ranking the server uses. UI-only: the API re-checks every action. */
+const ROLE_RANK: Record<WorkspaceRole, number> = { MEMBER: 1, ADMIN: 2, OWNER: 3 };
+
+/**
+ * Answers "can this role do an ADMIN-level thing?" for rendering only.
+ *
+ * Kept next to the role type so the project and task sections cannot drift into
+ * two subtly different rank tables.
+ */
+export function hasWorkspaceRoleAtLeast(role: WorkspaceRole, minimum: WorkspaceRole): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[minimum];
+}

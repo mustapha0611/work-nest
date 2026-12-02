@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { describeProjectError, isProjectNotFound } from '../../../core/projects/project-errors';
 import {
   PROJECT_STATUS_LABELS,
@@ -14,8 +15,11 @@ import {
   type ProjectSummary,
 } from '../../../core/projects/project.models';
 import { ProjectService } from '../../../core/projects/project.service';
+import { type WorkspaceRole } from '../../../core/workspaces/workspace.models';
+import { WorkspaceService } from '../../../core/workspaces/workspace.service';
 import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
+import { TaskListSection } from '../../tasks/task-list-section/task-list-section';
 
 const NOT_FOUND_MESSAGE = 'Project not found, or it no longer belongs to this workspace.';
 
@@ -31,15 +35,16 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
 });
 
 /**
- * One project, read-only.
+ * One project with its tasks.
  *
- * Mutations stay on the workspace page where the caller's role is already
- * known. This page proves the detail route works and renders the project's own
- * fields; the API still decides whether the caller may read it.
+ * The project fields are read-only here; task mutations live in the tasks
+ * section. The page loads the workspace alongside the project because the
+ * caller's role decides whether delete controls render. The API still re-checks
+ * every action.
  */
 @Component({
   selector: 'wn-project-detail-page',
-  imports: [RouterLink, Badge, Button],
+  imports: [RouterLink, Badge, Button, TaskListSection],
   templateUrl: './project-detail-page.html',
   styleUrl: './project-detail-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,11 +52,13 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
 export class ProjectDetailPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly projectService = inject(ProjectService);
+  private readonly workspaceService = inject(WorkspaceService);
 
-  private readonly workspaceId = this.route.snapshot.paramMap.get('workspaceId');
+  protected readonly workspaceId = this.route.snapshot.paramMap.get('workspaceId');
   private readonly projectId = this.route.snapshot.paramMap.get('projectId');
 
   protected readonly project = signal<ProjectSummary | null>(null);
+  protected readonly callerRole = signal<WorkspaceRole>('MEMBER');
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly notFound = signal(false);
@@ -96,9 +103,15 @@ export class ProjectDetailPage implements OnInit {
       return;
     }
 
-    this.projectService.get(workspaceId, projectId).subscribe({
-      next: (project) => {
+    // The role decides which task controls render, so it is loaded with the
+    // project. Both requests share the same membership gate on the server.
+    forkJoin({
+      project: this.projectService.get(workspaceId, projectId),
+      workspace: this.workspaceService.get(workspaceId),
+    }).subscribe({
+      next: ({ project, workspace }) => {
         this.project.set(project);
+        this.callerRole.set(workspace.role);
         this.loading.set(false);
       },
       error: (error: unknown) => {

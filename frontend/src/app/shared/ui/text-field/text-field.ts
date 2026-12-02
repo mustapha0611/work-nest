@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
-export type TextFieldType = 'text' | 'email' | 'password';
+export type TextFieldType = 'text' | 'email' | 'password' | 'date';
 
 /**
  * Ids only need to be unique within the page. A module counter is stable across

@@ -5,6 +5,9 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { ProjectSummary } from '../../../core/projects/project.models';
 import { ProjectService } from '../../../core/projects/project.service';
+import { TaskService } from '../../../core/tasks/task.service';
+import type { WorkspaceSummary } from '../../../core/workspaces/workspace.models';
+import { WorkspaceService } from '../../../core/workspaces/workspace.service';
 import { ProjectDetailPage } from './project-detail-page';
 
 const PROJECT: ProjectSummary = {
@@ -15,6 +18,15 @@ const PROJECT: ProjectSummary = {
   archivedAt: null,
   createdAt: '2026-12-01T09:00:00.000Z',
   updatedAt: '2026-12-03T09:00:00.000Z',
+};
+
+const WORKSPACE: WorkspaceSummary = {
+  id: 'ws-1',
+  name: 'Design team',
+  slug: 'design-team',
+  role: 'OWNER',
+  memberCount: 2,
+  createdAt: '2026-12-01T09:00:00.000Z',
 };
 
 function httpError(status: number, body: unknown = null): HttpErrorResponse {
@@ -35,6 +47,13 @@ describe('ProjectDetailPage', () => {
       providers: [
         provideRouter([]),
         { provide: ProjectService, useValue: { get } },
+        // The page loads the workspace for the caller's role, and the tasks
+        // section it renders owns its own requests.
+        {
+          provide: WorkspaceService,
+          useValue: { get: () => of(WORKSPACE), getMembers: () => of([]) },
+        },
+        { provide: TaskService, useValue: { list: () => of([]) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -89,6 +108,14 @@ describe('ProjectDetailPage', () => {
     const link = fixture.nativeElement.querySelector('.page__link') as HTMLAnchorElement;
 
     expect(link.getAttribute('href')).toBe('/workspaces/ws-1');
+  });
+
+  it('renders the tasks section for the loaded project', async () => {
+    await configure();
+    const fixture = createPage();
+
+    expect(fixture.nativeElement.querySelector('wn-task-list-section')).not.toBeNull();
+    expect(text(fixture)).toContain('Tasks');
   });
 
   it('shows a not-found state without a retry button', async () => {

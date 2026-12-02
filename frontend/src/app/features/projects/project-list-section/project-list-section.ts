@@ -19,13 +19,11 @@ import {
 } from '../../../core/projects/project.models';
 import { ProjectService } from '../../../core/projects/project.service';
 import type { WorkspaceRole } from '../../../core/workspaces/workspace.models';
+import { hasWorkspaceRoleAtLeast } from '../../../core/workspaces/workspace.models';
 import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { SelectField, type SelectOption } from '../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../shared/ui/text-field/text-field';
-
-/** The UI mirrors the server rank only to decide what to show. */
-const ROLE_RANK: Record<WorkspaceRole, number> = { MEMBER: 1, ADMIN: 2, OWNER: 3 };
 
 const FILTER_OPTIONS: readonly SelectOption[] = [
   { value: 'active', label: 'Active' },
@@ -84,7 +82,9 @@ export class ProjectListSection implements OnInit {
 
   protected readonly filterOptions = FILTER_OPTIONS;
 
-  protected readonly canManage = computed(() => ROLE_RANK[this.callerRole()] >= ROLE_RANK.ADMIN);
+  protected readonly canManage = computed(() =>
+    hasWorkspaceRoleAtLeast(this.callerRole(), 'ADMIN'),
+  );
 
   protected readonly emptyMessage = computed(() => {
     switch (this.filter()) {
