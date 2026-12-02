@@ -53,6 +53,15 @@
       </dl>
     </section>
 
+    @if (workspaceId; as workspaceIdValue) {
+      <wn-task-list-section
+        [workspaceId]="workspaceIdValue"
+        [projectId]="currentProject.id"
+        [callerRole]="callerRole()"
+        [projectStatus]="currentProject.status"
+      />
+    }
+
     <p class="page__back">
       <a class="page__link" [routerLink]="workspaceLink()">← Back to workspace</a>
     </p>
