@@ -3,6 +3,7 @@ import type { Env } from '../config/env.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { createProjectsRouter } from '../modules/projects/projects.routes.js';
+import { createTasksRouter } from '../modules/tasks/tasks.routes.js';
 import { createWorkspacesRouter } from '../modules/workspaces/workspaces.routes.js';
 
 /**
@@ -17,6 +18,9 @@ export function createApiRouter(env: Env): Router {
 
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter(env));
+  // Tasks are nested under a project, which is nested under a workspace. The
+  // deeper mount is registered first so the longer path wins.
+  router.use('/workspaces/:workspaceId/projects/:projectId/tasks', createTasksRouter(env));
   // Projects are nested under a workspace so the tenancy gate can approve the
   // `:workspaceId` before any project handler runs.
   router.use('/workspaces/:workspaceId/projects', createProjectsRouter(env));
