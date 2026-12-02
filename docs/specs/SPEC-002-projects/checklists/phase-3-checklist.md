@@ -26,4 +26,4 @@
 - Implementer: orchestrator
 - Validator: orchestrator (commands run directly; validator subagent unavailable)
 - Reviewer: orchestrator
-- User: awaiting approval
+- User: approved 2026-12-02

@@ -44,7 +44,8 @@ Every error uses the same shape:
 
 Implemented codes: `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`, `UNAUTHENTICATED`,
 `INVALID_CREDENTIALS`, `RATE_LIMITED`, `FORBIDDEN`, `WORKSPACE_NOT_FOUND`, `SLUG_TAKEN`,
-`USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`, `PROJECT_NOT_FOUND`.
+`USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`, `PROJECT_NOT_FOUND`,
+`PROJECT_ARCHIVED`, `TASK_NOT_FOUND`, `ASSIGNEE_NOT_MEMBER`.
 
 ## Authentication
 
@@ -284,6 +285,86 @@ Restoring an active project is idempotent.
 - **401** `UNAUTHENTICATED` — no session.
 - **403** `FORBIDDEN` — the caller is a `MEMBER`.
 - **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
+
+### `GET /api/workspaces/:workspaceId/projects/:projectId/tasks`
+
+Lists the project's non-deleted tasks, newest first, capped at 100. Every task route below runs
+behind the same chain: a session, a workspace membership, then a project scoped to that workspace.
+
+Query parameters, all optional:
+
+| Name       | Values                                   | Default |
+| ---------- | ---------------------------------------- | ------- |
+| `status`   | `TODO`, `IN_PROGRESS`, `DONE`, `all`     | `all`   |
+| `priority` | `LOW`, `MEDIUM`, `HIGH`, `URGENT`, `all` | `all`   |
+| `assignee` | `any`, `me`, `unassigned`, or a user id  | `any`   |
+
+- **200** — `{ data: { tasks: [{ id, projectId, title, description, status, priority, dueDate, assignee, createdBy, createdAt, updatedAt, deletedAt }] } }`.
+  `assignee` is `{ id, displayName } | null`; `createdBy` is always present; `dueDate` is
+  `YYYY-MM-DD`.
+- **400** `INVALID_REQUEST` — malformed ids or an unknown filter value.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+- **404** `PROJECT_NOT_FOUND` — no such project in this workspace.
+
+### `POST /api/workspaces/:workspaceId/projects/:projectId/tasks`
+
+Creates a task. Requires `MEMBER` or above; members are expected to add work.
+
+```json
+{
+  "title": "Write the brief",
+  "description": "First draft",
+  "status": "TODO",
+  "priority": "HIGH",
+  "dueDate": "2026-12-24",
+  "assigneeId": "0f1d2c3b-..."
+}
+```
+
+- **201** — `{ data: { task } }`.
+- **400** `INVALID_REQUEST` — title is not 2–200 characters, description exceeds 2000, the due date
+  is not a real calendar day, an enum value is unknown, or an id is malformed.
+- **400** `ASSIGNEE_NOT_MEMBER` — the assignee is not an active member of this workspace.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
+- **409** `PROJECT_ARCHIVED` — the project is archived; restore it before adding tasks.
+
+### `GET /api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId`
+
+Returns one non-deleted task. Requires `MEMBER` or above.
+
+- **200** — `{ data: { task } }`.
+- **400** `INVALID_REQUEST` — malformed id.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` — as above.
+- **404** `TASK_NOT_FOUND` — no such task in this project, or it was deleted.
+
+### `PATCH /api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId`
+
+Updates any subset of `title`, `description`, `status`, `priority`, `dueDate` and `assigneeId`.
+Requires `MEMBER` or above. `null` clears `description`, `dueDate` or `assigneeId`; an omitted field
+is left unchanged.
+
+- **200** — the updated task.
+- **400** `INVALID_REQUEST` — an empty body or an invalid field.
+- **400** `ASSIGNEE_NOT_MEMBER` — the new assignee is not an active member.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — reserved for future task-level rules; today every member may update.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` / `TASK_NOT_FOUND` — as above.
+- **409** `PROJECT_ARCHIVED` — the project is archived.
+
+### `DELETE /api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId`
+
+Soft-deletes a task by setting `deletedAt`; the row is kept. Requires `ADMIN` or `OWNER`. Afterwards
+the task is `404 TASK_NOT_FOUND` and never appears in a list. Deleting it again is also `404`.
+
+- **200** — the task with `deletedAt` set.
+- **400** `INVALID_REQUEST` — malformed id.
+- **401** `UNAUTHENTICATED` — no session.
+- **403** `FORBIDDEN` — the caller is a `MEMBER`.
+- **404** `WORKSPACE_NOT_FOUND` / `PROJECT_NOT_FOUND` / `TASK_NOT_FOUND` — as above.
+- **409** `PROJECT_ARCHIVED` — the project is archived.
 
 ## Rules for new endpoints
 

@@ -1,6 +1,6 @@
 # SPEC-002: Projects
 
-**Status:** Awaiting approval
+**Status:** Approved (2026-12-02)
 **Created:** 2026-12-01
 **Owner:** orchestrator
 

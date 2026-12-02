@@ -1,6 +1,6 @@
 # Phase 1: Projects API
 
-**Status:** awaiting_approval
+**Status:** approved
 **Depends on:** none
 
 ## Goal

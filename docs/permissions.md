@@ -83,3 +83,28 @@ never sends a role.
   restoring are idempotent.
 - The `status` filter (`active`, `archived`, `all`) narrows a list; it never widens access. The
   workspace scope is applied before the filter.
+
+## Tasks
+
+Tasks sit inside a project, so they inherit both gates: the workspace membership and the project's
+workspace scope. The route chain is session → membership → scoped project → task, and each step
+narrows what the next may read or write.
+
+| Action                                                                 | MEMBER | ADMIN | OWNER |
+| ---------------------------------------------------------------------- | ------ | ----- | ----- |
+| View tasks and task detail                                             | ✅     | ✅    | ✅    |
+| Create a task                                                          | ✅     | ✅    | ✅    |
+| Edit a task (title, description, status, priority, due date, assignee) | ✅     | ✅    | ✅    |
+| Delete a task (soft delete)                                            | ❌     | ✅    | ✅    |
+| Assign a task                                                          | ✅     | ✅    | ✅    |
+
+- Members collaborate on tasks, so they may create and update any task in a project they can see.
+  Only deletion needs `ADMIN` or `OWNER`; the API answers **403 `FORBIDDEN`** otherwise.
+- An assignee must be a member of the same workspace and must not be deactivated. Otherwise the API
+  answers **400 `ASSIGNEE_NOT_MEMBER`**, so a task can never point at another tenant's user.
+- A task from another project answers **404 `TASK_NOT_FOUND`**, and a project from another workspace
+  answers **404 `PROJECT_NOT_FOUND`**. Neither code confirms that the id exists elsewhere.
+- Deleting stamps `deletedAt`; the row stays for history. Every read filters it out, so a deleted
+  task answers `404` and never appears in a list.
+- An archived project keeps its tasks readable but rejects create, update and delete with
+  **409 `PROJECT_ARCHIVED`**. Restore the project first.

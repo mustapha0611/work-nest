@@ -3,8 +3,8 @@
 A learning-first, production-minded team project and task management platform.
 
 The repository currently contains the application skeleton, the database schema, the authentication
-flow, and workspaces with membership and roles across API and Angular screens. Workspace projects
-are implemented; tasks arrive in a later milestone.
+flow, workspaces with membership and roles, projects, and project-scoped tasks across API and Angular
+screens.
 
 ## Stack
 
@@ -110,6 +110,11 @@ Active/Archived/All filter. An `ADMIN` or `OWNER` can create, edit, archive and 
 can view. Projects are archived, never deleted. The manual path is the
 [M6 QA guide](docs/qa/M6-projects.md).
 
+A project's detail page hosts its **Tasks** section. Every member can create tasks and change status
+or priority inline; an `ADMIN` or `OWNER` can delete. Tasks are filtered by status, priority and
+assignee, and deletion is soft, so history survives. An archived project keeps its tasks readable but
+read-only. The manual path is the [M7 QA guide](docs/qa/M7-tasks.md).
+
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
 
@@ -126,10 +131,12 @@ backend/
     modules/auth/       Login, logout, me, and session create/resolve/revoke
     modules/health/     Health route and controller
     modules/workspaces/ Workspace and membership routes, role rules and tenancy gate
+    modules/projects/   Project routes, archive/restore and the scoped project gate
+    modules/tasks/      Project-scoped task routes, filters and soft delete
     routes/             Mounts module routers under /api
 frontend/
-  src/app/core/         App-wide auth state, guards and workspace HTTP services
-  src/app/features/     Login, workspace list/detail with members, and API status screens
+  src/app/core/         App-wide auth state, guards and HTTP services for workspaces, projects and tasks
+  src/app/features/     Login, workspace list/detail, projects, tasks and API status screens
   src/app/shared/ui/    Button, badge, text-field and select-field primitives
   src/app/app.routes.ts Route table (lazy feature routes)
   src/app/              Root shell and application configuration
@@ -148,7 +155,8 @@ docs/                   Architecture, API conventions, design system, permission
 
 ## Roadmap
 
-M6 is complete. M7 (tasks) is next; the table lists the intended scope of each milestone.
+M7 is complete. The next milestone is scoped after this one is approved; the table lists what each
+milestone delivered.
 
 | Milestone | Scope                                                       |
 | --------- | ----------------------------------------------------------- |

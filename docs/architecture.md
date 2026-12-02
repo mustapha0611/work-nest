@@ -2,14 +2,15 @@
 
 ## Current status
 
-M6 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
+M7 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
 one, and — depending on their role — list, add, promote, demote and remove members or leave, all
 behind a reusable membership gate. Inside a workspace, members can list and read projects, and an
-`ADMIN` or `OWNER` can create, edit, archive and restore them. The Angular workspace list, its create
-form, the detail header, the members panel and the projects section are implemented, along with a
-project detail route; tasks still have no endpoints. There is no registration: members are added by
-the email of an existing account, and email invitations are deferred, so the only ways to get an
-account today are the development seed and direct database access.
+`ADMIN` or `OWNER` can create, edit, archive and restore them. Inside a project, every member can
+list, create and update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The Angular workspace
+list, its create form, the detail header, the members panel, the projects section and the project's
+tasks section are implemented, along with a project detail route. There is no registration: members
+are added by the email of an existing account, and email invitations are deferred, so the only ways
+to get an account today are the development seed and direct database access.
 
 ## Authentication boundary
 
@@ -68,6 +69,30 @@ account today are the development seed and direct database access.
 - The list filter (`active`, `archived`, `all`) is a query concept, not a stored status. It is applied
   after the workspace scope and results are capped at 100 until pagination is justified.
 
+## Tasks
+
+- Task routes mount at `/api/workspaces/:workspaceId/projects/:projectId/tasks`. The chain is
+  explicit: `requireAuth`, then `createRequireWorkspaceRole('MEMBER')`, then `createRequireProject`,
+  then the handler. Each step narrows the next, and every nested router sets `mergeParams: true`.
+- `createRequireProject` loads the project with `id` **and** `req.membership.workspaceId`, then
+  attaches `req.project = { id, workspaceId, status }`. A project id from another workspace is
+  **404 `PROJECT_NOT_FOUND`**; a task id from another project is **404 `TASK_NOT_FOUND`**. Neither
+  code confirms that the id exists elsewhere.
+- Every task query filters `projectId` and `deletedAt: null`. `DELETE` stamps `deletedAt` instead of
+  removing the row ([ADR 0005](decisions/0005-no-hard-deletes.md)); the deleted task then answers
+  `404` and disappears from lists.
+- `MEMBER` may list, read, create and update. Only `ADMIN` and `OWNER` may delete; the route gate
+  enforces the minimum role and the service trusts `req.membership.role`.
+- An assignee id must resolve to a `Membership` in the same workspace whose `User` is active.
+  Otherwise the API answers **400 `ASSIGNEE_NOT_MEMBER`** and writes nothing, so a task can never
+  reference another tenant's user.
+- An archived project keeps its tasks readable but rejects create, update and delete with
+  **409 `PROJECT_ARCHIVED`**. Archiving means "stop work", not "lose history".
+- `dueDate` is a calendar day (`YYYY-MM-DD`) stored at UTC midnight, so it does not drift with a
+  viewer's timezone. Status and priority default to `TODO` and `MEDIUM`.
+- The list defaults to every status and priority, orders by `createdAt` descending, and is capped at 100. The `status`, `priority` and `assignee` (`any`, `me`, `unassigned`, user id) filters narrow
+  that authorised set; they can never widen it.
+
 ## Boundaries
 
 - `frontend/`: Angular application, UI behavior, and client-side state.
@@ -90,7 +115,8 @@ backend/
   src/middleware/        Error handler, 404 fallback, requireAuth, rate limiters
   src/modules/auth/      Login/logout/me, credential checks, session create/resolve/revoke
   src/modules/workspaces/ Workspace CRUD, membership management, role ranks, slug helpers and the tenancy gate
-  src/modules/projects/   Workspace-scoped project CRUD, status filter and archive/restore
+  src/modules/projects/   Workspace-scoped project CRUD, status filter, archive/restore and the project gate
+  src/modules/tasks/      Project-scoped task CRUD, filters, soft delete and assignee validation
   src/modules/<domain>/  Route + controller (and services/data access when needed)
   src/routes/index.ts    createApiRouter(env) mounts module routers under /api
   src/test/db/           Integration tests that need a live PostgreSQL
@@ -139,7 +165,7 @@ Rules:
   cascades to tasks, a deleted assignee sets `Task.assigneeId` to null, and a user who created tasks
   cannot be deleted.
 - "An assignee must be a member of the workspace" cannot be expressed without copying `workspaceId`
-  onto `Task`. It is enforced in the service layer when assignment is implemented, not by the schema.
+  onto `Task`. It is enforced in the task service on every create and update, not by the schema.
 
 ## Database workflow
 
@@ -166,10 +192,12 @@ frontend/src/
   app/core/health/           Health-check HTTP service
   app/core/workspaces/       Workspace HTTP contract and error mapping
   app/core/projects/         Project HTTP contract, models and error mapping
+  app/core/tasks/            Task HTTP contract, models and error mapping
   app/features/auth/         Login page
   app/features/system-status/ API diagnostics page
   app/features/workspaces/   Workspace list and detail pages, including the members panel
   app/features/projects/     Projects section and project detail page
+  app/features/tasks/        Tasks section hosted by the project detail page
   app/shared/ui/             Button, badge, text-field, select-field primitives
   styles.css                 Global reset and focus behaviour
   styles/tokens.css          Design tokens

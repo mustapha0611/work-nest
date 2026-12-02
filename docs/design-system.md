@@ -2,7 +2,7 @@
 
 ## Status
 
-M6. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
+M7. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
 `frontend/src/app/shared/ui/`:
 
 - `button[wn-button]` — primary, secondary, ghost and danger actions.
@@ -10,9 +10,9 @@ M6. The token layer lives in `frontend/src/styles/tokens.css`, and the primitive
 - `wn-text-field` — a labelled input that works with Angular reactive forms.
 - `wn-select-field` — a labelled native `<select>` for small local choices.
 
-The login screen, the workspace list and detail pages, the projects section, the project detail page
-and the diagnostics page compose these primitives. New primitives are added when a milestone needs
-them, not up front.
+The login screen, the workspace list and detail pages, the projects section, the project detail page,
+its tasks section and the diagnostics page compose these primitives. New primitives are added when a
+milestone needs them, not up front.
 
 ## Projects section
 
@@ -21,6 +21,24 @@ an optional create form, and a list of project cards. Each card uses the badge f
 and a text link for the project name. Archive and restore are `danger`/`secondary` buttons with an
 inline confirmation, matching the member-removal pattern; the label always names the action so colour
 is never the only signal. Plain members see the filter and the cards but no form or action buttons.
+
+## Tasks section
+
+The tasks section is another feature composition on the project detail page. It is a header with a
+count, three filter selects (status, priority, assignee), an optional create form, and a list of task
+cards.
+
+- Each card shows the title, a status badge, an `Overdue` danger badge when a due date has passed and
+  the task is not done, the description, and a meta line with assignee, due date and creator.
+- Status and priority are changed inline with `wn-select-field`, which keeps the list scannable and
+  avoids a modal for the most common edit.
+- Delete is a `secondary` button that opens an inline confirmation with a `danger` confirm and a
+  cancel, matching project archive and member removal. The label always names the action.
+- An archived project renders the same list read-only: no create form, no inline selects, no delete,
+  plus a muted notice explaining why.
+- Filters are selects rather than free text so an unknown value cannot be typed; the component still
+  narrows the emitted string before sending it.
+- Members see the create form and inline controls but never delete; the API re-checks the role.
 
 ## Principles
 
@@ -80,14 +98,14 @@ Wraps a native input with a generated id, label association, hint, error message
 `aria-describedby` wiring. It implements `ControlValueAccessor`, so `formControlName` and
 `[(ngModel)]` work directly.
 
-| Input          | Type                        | Default | Purpose                                             |
-| -------------- | --------------------------- | ------- | --------------------------------------------------- |
-| `label`        | `string` (required)         | —       | Visible label, associated via `for`/`id`.           |
-| `type`         | `text \| email \| password` | `text`  | Native input type.                                  |
-| `autocomplete` | `string`                    | `off`   | Password-manager and browser autofill hint.         |
-| `hint`         | `string \| null`            | `null`  | Helper text, also referenced by `aria-describedby`. |
-| `error`        | `string \| null`            | `null`  | Error text; sets `aria-invalid` and `role="alert"`. |
-| `required`     | `boolean`                   | `false` | Adds a visual asterisk and `aria-required`.         |
+| Input          | Type                                | Default | Purpose                                             |
+| -------------- | ----------------------------------- | ------- | --------------------------------------------------- |
+| `label`        | `string` (required)                 | —       | Visible label, associated via `for`/`id`.           |
+| `type`         | `text \| email \| password \| date` | `text`  | Native input type.                                  |
+| `autocomplete` | `string`                            | `off`   | Password-manager and browser autofill hint.         |
+| `hint`         | `string \| null`                    | `null`  | Helper text, also referenced by `aria-describedby`. |
+| `error`        | `string \| null`                    | `null`  | Error text; sets `aria-invalid` and `role="alert"`. |
+| `required`     | `boolean`                           | `false` | Adds a visual asterisk and `aria-required`.         |
 
 ```html
 <wn-text-field
