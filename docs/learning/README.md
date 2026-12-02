@@ -28,6 +28,8 @@ They are not API documentation. For the current system shape, read
 | [07-exercises.md](07-exercises.md)                                       | Membership experiments: probe access, break ordering, test the last owner  |
 | [08-projects-and-lifecycle.md](08-projects-and-lifecycle.md)             | Child resources, scope-first queries, archive versus delete, filters       |
 | [08-exercises.md](08-exercises.md)                                       | Project experiments: cross-tenant probes, role gates, idempotent lifecycle |
+| [09-tasks-and-soft-delete.md](09-tasks-and-soft-delete.md)               | Two-level scope, soft delete, assignee validation, calendar dates          |
+| [09-exercises.md](09-exercises.md)                                       | Task experiments: cross-project probes, soft delete, archived projects     |
 
 ## Code example style
 
@@ -43,5 +45,5 @@ these rules:
 
 ## Scope
 
-M6 (projects) as of 2026-12-01. Notes are added per milestone rather than written up front; anything
+M7 (tasks) as of 2026-12-02. Notes are added per milestone rather than written up front; anything
 not yet implemented is described as a gap, not as a feature.
