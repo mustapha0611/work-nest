@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../../lib/pagination.js';
 
 /**
  * The list filter is a small closed set rather than a raw status value: `all`
@@ -7,7 +8,11 @@ import { z } from 'zod';
  */
 export const projectStatusFilterSchema = z.enum(['active', 'archived', 'all']).default('active');
 
-export const projectListQuerySchema = z.object({
+/**
+ * `q`, `cursor` and `limit` come from the shared pagination contract; `status`
+ * is the project-specific filter layered on top.
+ */
+export const projectListQuerySchema = paginationQuerySchema.extend({
   status: projectStatusFilterSchema,
 });
 

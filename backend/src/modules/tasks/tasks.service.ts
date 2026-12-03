@@ -1,14 +1,8 @@
 import type { ProjectStatus, TaskPriority, TaskStatus } from '../../generated/prisma/enums.js';
 import { HttpError } from '../../lib/http-error.js';
+import { cursorWhere, splitPage, type PaginationQuery } from '../../lib/pagination.js';
 import { getPrismaClient } from '../../lib/prisma.js';
 import { toTaskSummary, type TaskSummary } from './tasks.types.js';
-
-/**
- * A hard cap on one page of tasks, matching projects. Pagination is deferred:
- * the filters are enough for the first version, and a cap keeps a pathological
- * project from streaming thousands of rows.
- */
-const MAX_TASKS = 100;
 
 export type TaskStatusFilter = TaskStatus | 'all';
 export type TaskPriorityFilter = TaskPriority | 'all';
@@ -36,6 +30,11 @@ export interface UpdateTaskInput {
   priority?: TaskPriority | undefined;
   dueDate?: string | null | undefined;
   assigneeId?: string | null | undefined;
+}
+
+export interface TaskListPage {
+  tasks: TaskSummary[];
+  nextCursor: string | null;
 }
 
 /** The scoped project the access middleware approved. */
@@ -130,31 +129,55 @@ async function assertAssignable(workspaceId: string, userId: string): Promise<vo
 }
 
 /**
- * Lists tasks for a project the access middleware already approved.
+ * Case-insensitive search over a task's title and description.
+ *
+ * Combined with the scope and filters at the same `where` level, so it is an
+ * AND: it can only narrow the tasks the caller may already see.
+ */
+function searchWhere(q: string | undefined): object {
+  if (q === undefined) {
+    return {};
+  }
+
+  return {
+    OR: [
+      { title: { contains: q, mode: 'insensitive' } },
+      { description: { contains: q, mode: 'insensitive' } },
+    ],
+  };
+}
+
+/**
+ * Lists one page of tasks for a project the access middleware already approved.
  *
  * `projectId` is trusted because it was loaded together with the caller's
- * workspace id. The filter only narrows that authorised set; it can never add
- * another project's rows.
+ * workspace id. Filters, search and the cursor only narrow that authorised set;
+ * they can never add another project's rows.
  */
 export async function listTasks(
   projectId: string,
   filter: { status: TaskStatusFilter; priority: TaskPriorityFilter; assignee: TaskAssigneeFilter },
   viewerId: string,
-): Promise<TaskSummary[]> {
-  const tasks = await getPrismaClient().task.findMany({
+  page: PaginationQuery,
+): Promise<TaskListPage> {
+  const rows = await getPrismaClient().task.findMany({
     where: {
       projectId,
       deletedAt: null,
       ...statusWhere(filter.status),
       ...priorityWhere(filter.priority),
       ...assigneeWhere(filter.assignee, viewerId),
+      ...searchWhere(page.q),
+      ...cursorWhere(page.cursor),
     },
     include: TASK_INCLUDE,
-    orderBy: { createdAt: 'desc' },
-    take: MAX_TASKS,
+    orderBy: { id: 'desc' },
+    take: page.limit + 1,
   });
 
-  return tasks.map(toTaskSummary);
+  const { items, nextCursor } = splitPage(rows, page.limit);
+
+  return { tasks: items.map(toTaskSummary), nextCursor };
 }
 
 export async function createTask(

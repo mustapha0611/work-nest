@@ -1,17 +1,14 @@
 import { HttpError } from '../../lib/http-error.js';
+import { cursorWhere, splitPage, type PaginationQuery } from '../../lib/pagination.js';
 import { getPrismaClient } from '../../lib/prisma.js';
 import { toProjectSummary, type ProjectSummary } from './projects.types.js';
 
-/**
- * A hard cap on one page of projects.
- *
- * Pagination is deliberately deferred: the filter is enough for the first
- * version, and a cap keeps a pathological workspace from streaming thousands of
- * rows. A cursor belongs here once the UI actually needs it.
- */
-const MAX_PROJECTS = 100;
-
 export type ProjectStatusFilter = 'active' | 'archived' | 'all';
+
+export interface ProjectListPage {
+  projects: ProjectSummary[];
+  nextCursor: string | null;
+}
 
 function statusWhere(filter: ProjectStatusFilter): { status?: 'ACTIVE' | 'ARCHIVED' } {
   if (filter === 'all') {
@@ -19,6 +16,26 @@ function statusWhere(filter: ProjectStatusFilter): { status?: 'ACTIVE' | 'ARCHIV
   }
 
   return { status: filter === 'archived' ? 'ARCHIVED' : 'ACTIVE' };
+}
+
+/**
+ * Case-insensitive text search over the two human-readable columns.
+ *
+ * `contains` compiles to `ILIKE '%q%'`; that cannot use a btree index, which is
+ * an accepted cost at this size. A trigram index is added only with evidence
+ * that these lists are slow.
+ */
+function searchWhere(q: string | undefined): object {
+  if (q === undefined) {
+    return {};
+  }
+
+  return {
+    OR: [
+      { name: { contains: q, mode: 'insensitive' } },
+      { description: { contains: q, mode: 'insensitive' } },
+    ],
+  };
 }
 
 /** An empty description is the same as no description; store one representation. */
@@ -31,22 +48,31 @@ function normalizeDescription(description: string | null): string | null {
 }
 
 /**
- * Lists projects for a workspace the access gate already approved.
+ * Lists one page of projects for a workspace the access gate already approved.
  *
  * `workspaceId` comes from `req.membership`, never from the body or query, so a
  * member cannot ask for another workspace's projects by changing a parameter.
+ * Search and the cursor only narrow that authorised set.
  */
 export async function listProjects(
   workspaceId: string,
   filter: ProjectStatusFilter,
-): Promise<ProjectSummary[]> {
-  const projects = await getPrismaClient().project.findMany({
-    where: { workspaceId, ...statusWhere(filter) },
-    orderBy: { createdAt: 'desc' },
-    take: MAX_PROJECTS,
+  page: PaginationQuery,
+): Promise<ProjectListPage> {
+  const rows = await getPrismaClient().project.findMany({
+    where: {
+      workspaceId,
+      ...statusWhere(filter),
+      ...searchWhere(page.q),
+      ...cursorWhere(page.cursor),
+    },
+    orderBy: { id: 'desc' },
+    take: page.limit + 1,
   });
 
-  return projects.map(toProjectSummary);
+  const { items, nextCursor } = splitPage(rows, page.limit);
+
+  return { projects: items.map(toProjectSummary), nextCursor };
 }
 
 export async function createProject(

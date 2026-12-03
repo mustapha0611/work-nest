@@ -63,9 +63,9 @@ export function createProjectsController(): ProjectsController {
       );
     }
 
-    const projects = await listProjects(membership.workspaceId, parsed.data.status);
+    const page = await listProjects(membership.workspaceId, parsed.data.status, parsed.data);
 
-    res.status(200).json({ data: { projects } });
+    res.status(200).json({ data: { projects: page.projects, nextCursor: page.nextCursor } });
   };
 
   const create: RequestHandler = async (req, res) => {
