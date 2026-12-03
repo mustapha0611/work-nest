@@ -48,7 +48,7 @@ describe('TaskListSection', () => {
   let getMembers: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    list = vi.fn(() => of([TASK]));
+    list = vi.fn(() => of({ tasks: [TASK], nextCursor: null }));
     create = vi.fn(() => of(TASK));
     update = vi.fn(() => of(TASK));
     remove = vi.fn(() => of({ ...TASK, deletedAt: '2026-12-03T09:00:00.000Z' }));
@@ -98,6 +98,12 @@ describe('TaskListSection', () => {
     return fixture.nativeElement.querySelector(`select[id="${id}"]`) as HTMLSelectElement;
   }
 
+  function hasButton(fixture: ComponentFixture<TaskListSection>, label: string): boolean {
+    return Array.from(fixture.nativeElement.querySelectorAll('button')).some(
+      (candidate) => (candidate as HTMLButtonElement).textContent?.trim() === label,
+    );
+  }
+
   it('lists a task with its status, priority, assignee and due date', () => {
     const fixture = createSection();
 
@@ -111,14 +117,14 @@ describe('TaskListSection', () => {
   });
 
   it('flags an overdue task that is not done', () => {
-    list.mockReturnValue(of([{ ...TASK, dueDate: '2020-01-01' }]));
+    list.mockReturnValue(of({ tasks: [{ ...TASK, dueDate: '2020-01-01' }], nextCursor: null }));
     const fixture = createSection();
 
     expect(text(fixture)).toContain('Overdue');
   });
 
   it('shows the empty message and the filter-specific variant', () => {
-    list.mockReturnValue(of([]));
+    list.mockReturnValue(of({ tasks: [], nextCursor: null }));
     const fixture = createSection();
 
     expect(text(fixture)).toContain('No tasks yet. Create the first one.');
@@ -177,6 +183,7 @@ describe('TaskListSection', () => {
       status: 'DONE',
       priority: 'all',
       assignee: 'any',
+      limit: 20,
     });
 
     const priority = select(fixture, 'task-filter-priority');
@@ -188,6 +195,7 @@ describe('TaskListSection', () => {
       status: 'DONE',
       priority: 'URGENT',
       assignee: 'any',
+      limit: 20,
     });
   });
 
@@ -228,6 +236,7 @@ describe('TaskListSection', () => {
       status: 'all',
       priority: 'all',
       assignee: 'any',
+      limit: 20,
     });
   });
 
@@ -249,5 +258,94 @@ describe('TaskListSection', () => {
 
     expect(text(fixture)).toContain('The API could not complete the request');
     expect(button(fixture, 'Try again')).toBeTruthy();
+  });
+
+  it('searches after a debounce and resets the list', () => {
+    vi.useFakeTimers();
+
+    try {
+      const fixture = createSection();
+      const input = fixture.nativeElement.querySelector('.tasks__search input') as HTMLInputElement;
+
+      input.value = 'brief';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(list).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenLastCalledWith('ws-1', 'project-1', {
+        status: 'all',
+        priority: 'all',
+        assignee: 'any',
+        q: 'brief',
+        limit: 20,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('appends the next page and hides Load more at the end', () => {
+    const second: TaskSummary = { ...TASK, id: 'task-2', title: 'Second task' };
+
+    list
+      .mockReturnValueOnce(of({ tasks: [TASK], nextCursor: 'task-1' }))
+      .mockReturnValueOnce(of({ tasks: [second], nextCursor: null }));
+
+    const fixture = createSection();
+
+    expect(hasButton(fixture, 'Load more tasks')).toBe(true);
+
+    button(fixture, 'Load more tasks')?.click();
+    fixture.detectChanges();
+
+    expect(list).toHaveBeenLastCalledWith('ws-1', 'project-1', {
+      status: 'all',
+      priority: 'all',
+      assignee: 'any',
+      cursor: 'task-1',
+      limit: 20,
+    });
+    expect(text(fixture)).toContain('Write the brief');
+    expect(text(fixture)).toContain('Second task');
+    expect(hasButton(fixture, 'Load more tasks')).toBe(false);
+  });
+
+  it('refetches the whole loaded window after an inline update', () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      ...TASK,
+      id: `task-${index}`,
+      title: `Task ${index}`,
+    }));
+    const extra = { ...TASK, id: 'task-20', title: 'Task 20' };
+
+    list
+      .mockReturnValueOnce(of({ tasks: firstPage, nextCursor: 'task-19' }))
+      .mockReturnValueOnce(of({ tasks: [extra], nextCursor: null }))
+      .mockReturnValueOnce(of({ tasks: [...firstPage, extra], nextCursor: null }));
+
+    const fixture = createSection('MEMBER');
+
+    button(fixture, 'Load more tasks')?.click();
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Task 20');
+
+    const status = select(fixture, 'task-status-task-0');
+    status.value = 'DONE';
+    status.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(update).toHaveBeenCalledWith('ws-1', 'project-1', 'task-0', { status: 'DONE' });
+    expect(list).toHaveBeenLastCalledWith('ws-1', 'project-1', {
+      status: 'all',
+      priority: 'all',
+      assignee: 'any',
+      limit: 21,
+    });
   });
 });

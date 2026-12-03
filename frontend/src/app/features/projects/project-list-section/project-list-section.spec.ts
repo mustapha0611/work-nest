@@ -32,7 +32,7 @@ describe('ProjectListSection', () => {
   let restore: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    list = vi.fn(() => of([PROJECT]));
+    list = vi.fn(() => of({ projects: [PROJECT], nextCursor: null }));
     create = vi.fn(() => of(PROJECT));
     archive = vi.fn(() => of({ ...PROJECT, status: 'ARCHIVED' }));
     restore = vi.fn(() => of(PROJECT));
@@ -78,6 +78,12 @@ describe('ProjectListSection', () => {
     return match;
   }
 
+  function hasButton(fixture: ComponentFixture<ProjectListSection>, label: string): boolean {
+    return Array.from(fixture.nativeElement.querySelectorAll('button')).some(
+      (candidate) => (candidate as HTMLButtonElement).textContent?.trim() === label,
+    );
+  }
+
   it('lists projects with a link to the detail route', () => {
     const fixture = createSection('OWNER');
 
@@ -114,7 +120,7 @@ describe('ProjectListSection', () => {
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(list).toHaveBeenLastCalledWith('ws-1', 'archived');
+    expect(list).toHaveBeenLastCalledWith('ws-1', { status: 'archived', limit: 20 });
   });
 
   it('creates a project with trimmed values and reloads the active list', () => {
@@ -130,7 +136,7 @@ describe('ProjectListSection', () => {
     fixture.detectChanges();
 
     expect(create).toHaveBeenCalledWith('ws-1', 'New project', 'Detail');
-    expect(list).toHaveBeenLastCalledWith('ws-1', 'active');
+    expect(list).toHaveBeenLastCalledWith('ws-1', { status: 'active', limit: 20 });
   });
 
   it('asks for confirmation before archiving and then reloads', () => {
@@ -149,7 +155,7 @@ describe('ProjectListSection', () => {
   });
 
   it('restores an archived project after confirmation', () => {
-    list.mockReturnValue(of([ARCHIVED]));
+    list.mockReturnValue(of({ projects: [ARCHIVED], nextCursor: null }));
     const fixture = createSection('OWNER');
 
     button(fixture, 'Restore').click();
@@ -170,7 +176,7 @@ describe('ProjectListSection', () => {
   });
 
   it('shows the filter-specific empty message', () => {
-    list.mockReturnValue(of([]));
+    list.mockReturnValue(of({ projects: [], nextCursor: null }));
     const fixture = createSection('OWNER');
 
     expect(text(fixture)).toContain('No active projects yet.');
@@ -183,5 +189,84 @@ describe('ProjectListSection', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('No archived projects.');
+  });
+
+  it('searches after a debounce and resets the list', () => {
+    vi.useFakeTimers();
+
+    try {
+      const fixture = createSection('OWNER');
+      const input = fixture.nativeElement.querySelector(
+        '.projects__search input',
+      ) as HTMLInputElement;
+
+      input.value = 'web';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(list).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenLastCalledWith('ws-1', {
+        status: 'active',
+        q: 'web',
+        limit: 20,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('appends the next page and hides Load more at the end', () => {
+    list
+      .mockReturnValueOnce(of({ projects: [PROJECT], nextCursor: 'project-1' }))
+      .mockReturnValueOnce(of({ projects: [ARCHIVED], nextCursor: null }));
+
+    const fixture = createSection('OWNER');
+
+    expect(hasButton(fixture, 'Load more projects')).toBe(true);
+
+    button(fixture, 'Load more projects').click();
+    fixture.detectChanges();
+
+    expect(list).toHaveBeenLastCalledWith('ws-1', {
+      status: 'active',
+      cursor: 'project-1',
+      limit: 20,
+    });
+    expect(text(fixture)).toContain('Website redesign');
+    expect(text(fixture)).toContain('Old initiative');
+    expect(hasButton(fixture, 'Load more projects')).toBe(false);
+  });
+
+  it('refetches the whole loaded window after archiving', () => {
+    const firstPage = Array.from({ length: 20 }, (_, index) => ({
+      ...PROJECT,
+      id: `project-${index}`,
+      name: `Project ${index}`,
+    }));
+    const extra = { ...PROJECT, id: 'project-20', name: 'Project 20' };
+
+    list
+      .mockReturnValueOnce(of({ projects: firstPage, nextCursor: 'project-19' }))
+      .mockReturnValueOnce(of({ projects: [extra], nextCursor: null }))
+      .mockReturnValueOnce(of({ projects: [...firstPage, extra], nextCursor: null }));
+
+    const fixture = createSection('OWNER');
+
+    button(fixture, 'Load more projects').click();
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Project 20');
+
+    button(fixture, 'Archive').click();
+    fixture.detectChanges();
+    button(fixture, 'Confirm archive').click();
+    fixture.detectChanges();
+
+    expect(list).toHaveBeenLastCalledWith('ws-1', { status: 'active', limit: 21 });
   });
 });

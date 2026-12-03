@@ -3,16 +3,15 @@ import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import {
   DEFAULT_TASK_FILTER,
-  type TaskListFilter,
+  type TaskListParams,
+  type TaskPage,
   type TaskPriority,
   type TaskStatus,
   type TaskSummary,
 } from './task.models';
 
 interface TaskListResponse {
-  data: {
-    tasks: TaskSummary[];
-  };
+  data: TaskPage;
 }
 
 interface TaskResponse {
@@ -50,20 +49,36 @@ export interface UpdateTaskInput {
 export class TaskService {
   private readonly http = inject(HttpClient);
 
+  /**
+   * One page of tasks. Omitted filters fall back to the API defaults, and an
+   * empty search never sends `q=`, which the server would reject.
+   */
   list(
     workspaceId: string,
     projectId: string,
-    filter: TaskListFilter = DEFAULT_TASK_FILTER,
-  ): Observable<TaskSummary[]> {
+    params: TaskListParams = DEFAULT_TASK_FILTER,
+  ): Observable<TaskPage> {
+    const query: Record<string, string> = {
+      status: params.status ?? DEFAULT_TASK_FILTER.status,
+      priority: params.priority ?? DEFAULT_TASK_FILTER.priority,
+      assignee: params.assignee ?? DEFAULT_TASK_FILTER.assignee,
+    };
+
+    if (params.q) {
+      query['q'] = params.q;
+    }
+
+    if (params.cursor) {
+      query['cursor'] = params.cursor;
+    }
+
+    if (params.limit !== undefined) {
+      query['limit'] = String(params.limit);
+    }
+
     return this.http
-      .get<TaskListResponse>(this.base(workspaceId, projectId), {
-        params: {
-          status: filter.status,
-          priority: filter.priority,
-          assignee: filter.assignee,
-        },
-      })
-      .pipe(map((response) => response.data.tasks));
+      .get<TaskListResponse>(this.base(workspaceId, projectId), { params: query })
+      .pipe(map((response) => response.data));
   }
 
   create(workspaceId: string, projectId: string, input: CreateTaskInput): Observable<TaskSummary> {

@@ -2,6 +2,13 @@
   <div class="projects__header">
     <h2 id="projects-heading">Projects</h2>
 
+    <wn-text-field
+      class="projects__search"
+      [formControl]="search"
+      label="Search projects"
+      hint="Matches name or description."
+    />
+
     <wn-select-field
       [id]="'project-filter'"
       label="Show"
@@ -127,6 +134,24 @@
           </li>
         }
       </ul>
+
+      @if (nextCursor()) {
+        <div class="projects__more">
+          <button
+            wn-button
+            type="button"
+            variant="secondary"
+            [disabled]="loadingMore()"
+            (click)="loadMore()"
+          >
+            {{ loadingMore() ? 'Loading…' : 'Load more projects' }}
+          </button>
+
+          @if (loadingMore()) {
+            <p class="state" role="status" aria-live="polite">Loading more projects…</p>
+          }
+        </div>
+      }
     }
   }
 </section>

@@ -86,7 +86,10 @@ describe('WorkspaceDetailPage', () => {
           useValue: { get, getMembers, addMember, changeRole, removeMember },
         },
         // The page renders the projects section, which owns its own requests.
-        { provide: ProjectService, useValue: { list: () => of([]) } },
+        {
+          provide: ProjectService,
+          useValue: { list: () => of({ projects: [], nextCursor: null }) },
+        },
         { provide: AuthService, useValue: { user: () => authUser } },
         {
           provide: ActivatedRoute,

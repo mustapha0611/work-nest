@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   type OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { describeTaskError } from '../../../core/tasks/task-errors';
 import {
   DEFAULT_TASK_FILTER,
@@ -20,6 +23,7 @@ import {
   TASK_STATUS_LABELS,
   TASK_STATUS_OPTIONS,
   type TaskPriority,
+  type TaskPriorityFilter,
   type TaskStatus,
   type TaskStatusFilter,
   type TaskSummary,
@@ -44,6 +48,9 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 });
 
+const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+
 /**
  * The Tasks section of a project.
  *
@@ -65,6 +72,7 @@ export class TaskListSection implements OnInit {
   private readonly taskService = inject(TaskService);
   private readonly workspaceService = inject(WorkspaceService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly workspaceId = input.required<string>();
   readonly projectId = input.required<string>();
@@ -73,11 +81,16 @@ export class TaskListSection implements OnInit {
 
   protected readonly tasks = signal<TaskSummary[]>([]);
   protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly nextCursor = signal<string | null>(null);
 
   protected readonly statusFilter = signal<TaskStatusFilter>(DEFAULT_TASK_FILTER.status);
   protected readonly priorityFilter = signal(DEFAULT_TASK_FILTER.priority);
   protected readonly assigneeFilter = signal(DEFAULT_TASK_FILTER.assignee);
+
+  protected readonly search = this.formBuilder.control('');
+  private readonly searchTerm = signal('');
 
   protected readonly members = signal<WorkspaceMember[]>([]);
 
@@ -125,6 +138,10 @@ export class TaskListSection implements OnInit {
       return 'This project has no tasks.';
     }
 
+    if (this.searchTerm().length > 0) {
+      return 'No tasks match your search.';
+    }
+
     const filtered =
       this.statusFilter() !== 'all' ||
       this.priorityFilter() !== 'all' ||
@@ -134,6 +151,23 @@ export class TaskListSection implements OnInit {
   });
 
   ngOnInit(): void {
+    this.search.valueChanges
+      .pipe(
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => {
+        const term = value.trim();
+
+        if (term === this.searchTerm()) {
+          return;
+        }
+
+        this.searchTerm.set(term);
+        this.load();
+      });
+
     this.loadMembers();
     this.load();
   }
@@ -258,10 +292,12 @@ export class TaskListSection implements OnInit {
           assigneeId: '',
         });
         // A new task is TODO/MEDIUM/unassigned until edited, so clear filters
-        // that could hide the row the person just created.
+        // and the search that could hide the row the person just created.
         this.statusFilter.set('all');
         this.priorityFilter.set('all');
         this.assigneeFilter.set('any');
+        this.search.setValue('', { emitEvent: false });
+        this.searchTerm.set('');
         this.load();
       },
       error: (error: unknown) => {
@@ -311,7 +347,7 @@ export class TaskListSection implements OnInit {
       next: () => {
         this.pendingId.set(null);
         this.confirmingDeleteId.set(null);
-        this.load();
+        this.reloadLoadedWindow();
       },
       error: (error: unknown) => {
         this.pendingId.set(null);
@@ -362,7 +398,7 @@ export class TaskListSection implements OnInit {
         this.pendingId.set(null);
         // Reload rather than patch locally: a changed status may no longer
         // match the active filter, and the server is the source of truth.
-        this.load();
+        this.reloadLoadedWindow();
       },
       error: (error: unknown) => {
         this.pendingId.set(null);
@@ -372,25 +408,77 @@ export class TaskListSection implements OnInit {
   }
 
   private load(): void {
-    this.loading.set(true);
+    this.loadWindow(PAGE_SIZE);
+  }
+
+  protected loadMore(): void {
+    const cursor = this.nextCursor();
+
+    if (cursor === null || this.loadingMore()) {
+      return;
+    }
+
+    this.loadingMore.set(true);
     this.errorMessage.set(null);
 
-    const filter = {
+    this.taskService
+      .list(this.workspaceId(), this.projectId(), {
+        ...this.listFilter(),
+        ...(this.searchTerm() ? { q: this.searchTerm() } : {}),
+        cursor,
+        limit: PAGE_SIZE,
+      })
+      .subscribe({
+        next: (page) => {
+          this.tasks.update((current) => [...current, ...page.tasks]);
+          this.nextCursor.set(page.nextCursor);
+          this.loadingMore.set(false);
+        },
+        error: (error: unknown) => {
+          this.loadingMore.set(false);
+          this.errorMessage.set(describeTaskError(error, 'list'));
+        },
+      });
+  }
+
+  private reloadLoadedWindow(): void {
+    this.loadWindow(Math.min(100, Math.max(PAGE_SIZE, this.tasks().length)));
+  }
+
+  private loadWindow(limit: number): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.nextCursor.set(null);
+
+    this.taskService
+      .list(this.workspaceId(), this.projectId(), {
+        ...this.listFilter(),
+        ...(this.searchTerm() ? { q: this.searchTerm() } : {}),
+        limit,
+      })
+      .subscribe({
+        next: (page) => {
+          this.tasks.set(page.tasks);
+          this.nextCursor.set(page.nextCursor);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.errorMessage.set(describeTaskError(error, 'list'));
+        },
+      });
+  }
+
+  private listFilter(): {
+    status: TaskStatusFilter;
+    priority: TaskPriorityFilter;
+    assignee: string;
+  } {
+    return {
       status: this.statusFilter(),
       priority: this.priorityFilter(),
       assignee: this.assigneeFilter(),
     };
-
-    this.taskService.list(this.workspaceId(), this.projectId(), filter).subscribe({
-      next: (tasks) => {
-        this.tasks.set(tasks);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.errorMessage.set(describeTaskError(error, 'list'));
-      },
-    });
   }
 
   /**

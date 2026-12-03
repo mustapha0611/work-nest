@@ -33,6 +33,17 @@
   gap: var(--wn-space-3);
 }
 
+.tasks__search {
+  max-width: 26rem;
+}
+
+.tasks__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wn-space-3);
+}
+
 .tasks__list {
   display: grid;
   gap: var(--wn-space-3);
