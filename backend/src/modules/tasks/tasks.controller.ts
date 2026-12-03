@@ -77,9 +77,9 @@ export function createTasksController(): TasksController {
       );
     }
 
-    const tasks = await listTasks(project.id, parsed.data, user.id);
+    const page = await listTasks(project.id, parsed.data, user.id, parsed.data);
 
-    res.status(200).json({ data: { tasks } });
+    res.status(200).json({ data: { tasks: page.tasks, nextCursor: page.nextCursor } });
   };
 
   const create: RequestHandler = async (req, res) => {

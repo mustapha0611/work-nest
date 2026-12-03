@@ -20,6 +20,18 @@
   font-size: var(--wn-text-lg);
 }
 
+.projects__search {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.projects__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wn-space-3);
+}
+
 .projects__list {
   display: grid;
   gap: var(--wn-space-3);

@@ -84,7 +84,7 @@ interface ProjectResponse {
 }
 
 interface ProjectListResponse {
-  data: { projects: ProjectBody[] };
+  data: { projects: ProjectBody[]; nextCursor: string | null };
 }
 
 interface ErrorBody {
@@ -606,5 +606,117 @@ describe('archive and restore', () => {
     expect(restore.status).toBe(404);
     expect((archive.body as ErrorBody).error.code).toBe('PROJECT_NOT_FOUND');
     expect((restore.body as ErrorBody).error.code).toBe('PROJECT_NOT_FOUND');
+  });
+});
+
+describe('GET /api/workspaces/:workspaceId/projects search and pagination', () => {
+  function projectsUrl(workspaceId: string, query = ''): string {
+    return `/api/workspaces/${workspaceId}/projects${query}`;
+  }
+
+  it('pages newest first with a cursor and no duplicates', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+
+    await createProjectAs(agent, workspaceId, { name: 'First' });
+    const second = await createProjectAs(agent, workspaceId, { name: 'Second' });
+    const third = await createProjectAs(agent, workspaceId, { name: 'Third' });
+
+    const firstPage = await agent.get(projectsUrl(workspaceId, '?limit=2'));
+    const firstBody = firstPage.body as ProjectListResponse;
+
+    expect(firstPage.status).toBe(200);
+    expect(firstBody.data.projects.map((project) => project.name)).toEqual(['Third', 'Second']);
+    expect(firstBody.data.nextCursor).toBe(second.id);
+
+    const secondPage = await agent.get(
+      projectsUrl(workspaceId, `?limit=2&cursor=${firstBody.data.nextCursor}`),
+    );
+    const secondBody = secondPage.body as ProjectListResponse;
+
+    expect(secondBody.data.projects.map((project) => project.name)).toEqual(['First']);
+    expect(secondBody.data.nextCursor).toBeNull();
+    expect(third.name).toBe('Third');
+  });
+
+  it('searches name and description case-insensitively', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+
+    await createProjectAs(agent, workspaceId, { name: 'Alpha launch' });
+    await createProjectAs(agent, workspaceId, {
+      name: 'Beta',
+      description: 'Contains a needle',
+    });
+    await createProjectAs(agent, workspaceId, { name: 'Gamma' });
+
+    const byName = await agent.get(projectsUrl(workspaceId, '?q=ALPHA'));
+    const byDescription = await agent.get(projectsUrl(workspaceId, '?q=NEEDLE'));
+    const missing = await agent.get(projectsUrl(workspaceId, '?q=absent'));
+
+    expect((byName.body as ProjectListResponse).data.projects.map((p) => p.name)).toEqual([
+      'Alpha launch',
+    ]);
+    expect((byDescription.body as ProjectListResponse).data.projects.map((p) => p.name)).toEqual([
+      'Beta',
+    ]);
+    expect((missing.body as ProjectListResponse).data.projects).toHaveLength(0);
+  });
+
+  it('composes search with the status filter', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+
+    await createProjectAs(agent, workspaceId, { name: 'Roadmap current' });
+    const old = await createProjectAs(agent, workspaceId, { name: 'Roadmap archive' });
+
+    await agent.post(`/api/workspaces/${workspaceId}/projects/${old.id}/archive`);
+
+    const archived = await agent.get(projectsUrl(workspaceId, '?status=archived&q=roadmap'));
+
+    expect((archived.body as ProjectListResponse).data.projects.map((p) => p.name)).toEqual([
+      'Roadmap archive',
+    ]);
+  });
+
+  it('never searches another workspace', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceA = await createWorkspaceAs(agent, 'Workspace A');
+    const workspaceB = await createWorkspaceAs(agent, 'Workspace B');
+
+    await createProjectAs(agent, workspaceA, { name: 'Alpha mine' });
+    await createProjectAs(agent, workspaceB, { name: 'Alpha secret' });
+
+    const response = await agent.get(projectsUrl(workspaceA, '?q=alpha'));
+
+    expect((response.body as ProjectListResponse).data.projects.map((p) => p.name)).toEqual([
+      'Alpha mine',
+    ]);
+  });
+
+  it('rejects an invalid q, limit or cursor', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+
+    const emptyQuery = await agent.get(projectsUrl(workspaceId, '?q='));
+    const zeroLimit = await agent.get(projectsUrl(workspaceId, '?limit=0'));
+    const overLimit = await agent.get(projectsUrl(workspaceId, '?limit=101'));
+    const badLimit = await agent.get(projectsUrl(workspaceId, '?limit=abc'));
+    const badCursor = await agent.get(projectsUrl(workspaceId, '?cursor=not-a-uuid'));
+
+    for (const response of [emptyQuery, zeroLimit, overLimit, badLimit, badCursor]) {
+      expect(response.status).toBe(400);
+      expect((response.body as ErrorBody).error.code).toBe('INVALID_REQUEST');
+    }
   });
 });

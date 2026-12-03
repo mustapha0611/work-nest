@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { paginationQuerySchema } from '../../lib/pagination.js';
 
 /**
  * The stored enums and the query filters are deliberately separate types.
@@ -48,7 +49,7 @@ export const updateTaskSchema = z
     message: 'Provide at least one field to update.',
   });
 
-export const taskListQuerySchema = z.object({
+export const taskListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(['TODO', 'IN_PROGRESS', 'DONE', 'all']).default('all'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT', 'all']).default('all'),
   assignee: z.union([z.enum(['any', 'me', 'unassigned']), z.uuid()]).default('any'),

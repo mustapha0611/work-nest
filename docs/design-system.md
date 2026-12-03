@@ -16,17 +16,31 @@ milestone needs them, not up front.
 
 ## Projects section
 
-The projects section is a feature composition, not a new primitive: a header with the status filter,
-an optional create form, and a list of project cards. Each card uses the badge for `Active`/`Archived`
-and a text link for the project name. Archive and restore are `danger`/`secondary` buttons with an
-inline confirmation, matching the member-removal pattern; the label always names the action so colour
-is never the only signal. Plain members see the filter and the cards but no form or action buttons.
+The projects section is a feature composition, not a new primitive: a header with a search field and
+the status filter, an optional create form, and a list of project cards. Each card uses the badge for
+`Active`/`Archived` and a text link for the project name. Archive and restore are `danger`/`secondary`
+buttons with an inline confirmation, matching the member-removal pattern; the label always names the
+action so colour is never the only signal. Plain members see the search, filter and cards but no form
+or action buttons.
+
+- Search is a `wn-text-field` labelled **Search projects**, not a new component. It debounces for
+  300 ms before requesting and resets the cursor, so typing does not fire one request per keystroke.
+- **Load more projects** is a `secondary` button shown only while `nextCursor` is set. It is disabled
+  while the next page loads, and a polite status announces the wait. The button disappears on the last
+  page, so the list never shows a dead control.
+- Empty copy distinguishes "no projects yet" from "no projects match your search".
 
 ## Tasks section
 
 The tasks section is another feature composition on the project detail page. It is a header with a
-count, three filter selects (status, priority, assignee), an optional create form, and a list of task
-cards.
+count, a search field, three filter selects (status, priority, assignee), an optional create form, and
+a list of task cards.
+
+- Search is the same debounced `wn-text-field` pattern as projects and matches title or description.
+- **Load more tasks** appends the next page, is disabled while loading, announces the wait politely,
+  and disappears when `nextCursor` is `null`.
+- The header count shows the loaded rows and adds `+` while another page exists, so it never implies
+  that a truncated list is the whole set.
 
 - Each card shows the title, a status badge, an `Overdue` danger badge when a due date has passed and
   the task is not done, the description, and a meta line with assignee, due date and creator.

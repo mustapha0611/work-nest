@@ -1,6 +1,6 @@
 # Phase 3: Docs and QA
 
-**Status:** awaiting_approval
+**Status:** approved
 **Depends on:** Phases 1 and 2
 
 ## Goal

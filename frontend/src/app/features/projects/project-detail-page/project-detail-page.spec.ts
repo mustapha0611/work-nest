@@ -53,7 +53,7 @@ describe('ProjectDetailPage', () => {
           provide: WorkspaceService,
           useValue: { get: () => of(WORKSPACE), getMembers: () => of([]) },
         },
-        { provide: TaskService, useValue: { list: () => of([]) } },
+        { provide: TaskService, useValue: { list: () => of({ tasks: [], nextCursor: null }) } },
         {
           provide: ActivatedRoute,
           useValue: {

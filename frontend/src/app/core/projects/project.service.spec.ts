@@ -47,23 +47,43 @@ describe('ProjectService', () => {
     );
 
     expect(request.request.method).toBe('GET');
-    request.flush({ data: { projects: [PROJECT] } });
+    request.flush({ data: { projects: [PROJECT], nextCursor: null } });
 
-    await expect(result).resolves.toEqual([PROJECT]);
+    await expect(result).resolves.toEqual({ projects: [PROJECT], nextCursor: null });
   });
 
   it('sends the chosen filter and unwraps the envelope', async () => {
-    const result = firstValueFrom(service.list('ws-1', 'archived'));
+    const result = firstValueFrom(service.list('ws-1', { status: 'archived' }));
 
     const request = httpMock.expectOne(
       (candidate) =>
         candidate.url === '/api/workspaces/ws-1/projects' &&
-        candidate.params.get('status') === 'archived',
+        candidate.params.get('status') === 'archived' &&
+        !candidate.params.has('q'),
     );
 
-    request.flush({ data: { projects: [] } });
+    request.flush({ data: { projects: [], nextCursor: null } });
 
-    await expect(result).resolves.toEqual([]);
+    await expect(result).resolves.toEqual({ projects: [], nextCursor: null });
+  });
+
+  it('sends a search, cursor and page size when given', async () => {
+    const result = firstValueFrom(
+      service.list('ws-1', { status: 'all', q: 'web', cursor: 'project-9', limit: 5 }),
+    );
+
+    const request = httpMock.expectOne(
+      (candidate) =>
+        candidate.url === '/api/workspaces/ws-1/projects' &&
+        candidate.params.get('status') === 'all' &&
+        candidate.params.get('q') === 'web' &&
+        candidate.params.get('cursor') === 'project-9' &&
+        candidate.params.get('limit') === '5',
+    );
+
+    request.flush({ data: { projects: [PROJECT], nextCursor: 'project-1' } });
+
+    await expect(result).resolves.toEqual({ projects: [PROJECT], nextCursor: 'project-1' });
   });
 
   it('creates a project with the name and description', async () => {

@@ -105,15 +105,18 @@ Role rules and refusal codes are in [Workspace permissions](docs/permissions.md)
 click-through, including the refusals the UI hides, is the
 [M5 QA guide](docs/qa/M5-workspaces.md).
 
-Inside a workspace, the **Projects** section lists active projects by default and offers an
-Active/Archived/All filter. An `ADMIN` or `OWNER` can create, edit, archive and restore; a `MEMBER`
-can view. Projects are archived, never deleted. The manual path is the
-[M6 QA guide](docs/qa/M6-projects.md).
+Inside a workspace, the **Projects** section lists active projects by default, offers an
+Active/Archived/All filter, and searches names and descriptions. Results load 20 at a time with **Load
+more**. An `ADMIN` or `OWNER` can create, edit, archive and restore; a `MEMBER` can view. Projects are
+archived, never deleted. The manual path is the [M6 QA guide](docs/qa/M6-projects.md) plus the
+[M8 search and pagination guide](docs/qa/M8-search-pagination.md).
 
 A project's detail page hosts its **Tasks** section. Every member can create tasks and change status
 or priority inline; an `ADMIN` or `OWNER` can delete. Tasks are filtered by status, priority and
-assignee, and deletion is soft, so history survives. An archived project keeps its tasks readable but
-read-only. The manual path is the [M7 QA guide](docs/qa/M7-tasks.md).
+assignee, searchable by title and description, and loaded 20 at a time. Deletion is soft, so history
+survives. An archived project keeps its tasks readable but read-only. The manual path is the
+[M7 QA guide](docs/qa/M7-tasks.md) plus the
+[M8 search and pagination guide](docs/qa/M8-search-pagination.md).
 
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
@@ -155,8 +158,8 @@ docs/                   Architecture, API conventions, design system, permission
 
 ## Roadmap
 
-M7 is complete. The next milestone is scoped after this one is approved; the table lists what each
-milestone delivered.
+M8 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
+table lists what each milestone delivered.
 
 | Milestone | Scope                                                       |
 | --------- | ----------------------------------------------------------- |
@@ -168,3 +171,4 @@ milestone delivered.
 | M5        | Workspaces, membership, roles, and the members panel        |
 | M6        | Projects                                                    |
 | M7        | Tasks                                                       |
+| M8        | Search and cursor pagination for projects and tasks         |

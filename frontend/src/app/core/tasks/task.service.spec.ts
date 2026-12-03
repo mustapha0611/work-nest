@@ -50,13 +50,14 @@ describe('TaskService', () => {
         candidate.url === '/api/workspaces/ws-1/projects/project-1/tasks' &&
         candidate.params.get('status') === 'all' &&
         candidate.params.get('priority') === 'all' &&
-        candidate.params.get('assignee') === 'any',
+        candidate.params.get('assignee') === 'any' &&
+        !candidate.params.has('q'),
     );
 
     expect(request.request.method).toBe('GET');
-    request.flush({ data: { tasks: [TASK] } });
+    request.flush({ data: { tasks: [TASK], nextCursor: null } });
 
-    await expect(result).resolves.toEqual([TASK]);
+    await expect(result).resolves.toEqual({ tasks: [TASK], nextCursor: null });
   });
 
   it('sends the chosen filters', async () => {
@@ -72,9 +73,31 @@ describe('TaskService', () => {
         candidate.params.get('assignee') === 'me',
     );
 
-    request.flush({ data: { tasks: [] } });
+    request.flush({ data: { tasks: [], nextCursor: null } });
 
-    await expect(result).resolves.toEqual([]);
+    await expect(result).resolves.toEqual({ tasks: [], nextCursor: null });
+  });
+
+  it('sends a search, cursor and page size when given', async () => {
+    const result = firstValueFrom(
+      service.list('ws-1', 'project-1', {
+        q: 'brief',
+        cursor: 'task-9',
+        limit: 5,
+      }),
+    );
+
+    const request = httpMock.expectOne(
+      (candidate) =>
+        candidate.url === '/api/workspaces/ws-1/projects/project-1/tasks' &&
+        candidate.params.get('q') === 'brief' &&
+        candidate.params.get('cursor') === 'task-9' &&
+        candidate.params.get('limit') === '5',
+    );
+
+    request.flush({ data: { tasks: [TASK], nextCursor: 'task-1' } });
+
+    await expect(result).resolves.toEqual({ tasks: [TASK], nextCursor: 'task-1' });
   });
 
   it('creates a task with the given fields', async () => {

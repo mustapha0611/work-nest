@@ -4,9 +4,18 @@
 
     @if (!loading() && !errorMessage()) {
       <span class="tasks__count">
-        {{ tasks().length }} {{ tasks().length === 1 ? 'task' : 'tasks' }}
+        {{ tasks().length }}{{ nextCursor() ? '+' : '' }}
+        {{ tasks().length === 1 && !nextCursor() ? 'task' : 'tasks' }}
       </span>
     }
+  </div>
+
+  <div class="tasks__search">
+    <wn-text-field
+      [formControl]="search"
+      label="Search tasks"
+      hint="Matches title or description."
+    />
   </div>
 
   <div class="tasks__filters">
@@ -199,6 +208,24 @@
           </li>
         }
       </ul>
+
+      @if (nextCursor()) {
+        <div class="tasks__more">
+          <button
+            wn-button
+            type="button"
+            variant="secondary"
+            [disabled]="loadingMore()"
+            (click)="loadMore()"
+          >
+            {{ loadingMore() ? 'Loading…' : 'Load more tasks' }}
+          </button>
+
+          @if (loadingMore()) {
+            <p class="state" role="status" aria-live="polite">Loading more tasks…</p>
+          }
+        </div>
+      }
     }
   }
 </section>

@@ -90,7 +90,7 @@ interface TaskResponse {
 }
 
 interface TaskListResponse {
-  data: { tasks: TaskBody[] };
+  data: { tasks: TaskBody[]; nextCursor: string | null };
 }
 
 interface ErrorBody {
@@ -839,5 +839,123 @@ describe('DELETE /api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId'
     const stored = await prisma.task.findUnique({ where: { id: taskInA.id } });
 
     expect(stored?.deletedAt).toBeNull();
+  });
+});
+
+describe('GET /api/workspaces/:workspaceId/projects/:projectId/tasks search and pagination', () => {
+  it('pages newest first with a cursor and no duplicates', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+    const projectId = await createProjectAs(agent, workspaceId, 'Website');
+
+    await createTaskAs(agent, workspaceId, projectId, { title: 'First' });
+    const second = await createTaskAs(agent, workspaceId, projectId, { title: 'Second' });
+    const third = await createTaskAs(agent, workspaceId, projectId, { title: 'Third' });
+
+    const firstPage = await agent.get(tasksUrl(workspaceId, projectId, '?limit=2'));
+    const firstBody = firstPage.body as TaskListResponse;
+
+    expect(firstPage.status).toBe(200);
+    expect(firstBody.data.tasks.map((task) => task.title)).toEqual(['Third', 'Second']);
+    expect(firstBody.data.nextCursor).toBe(second.id);
+
+    const secondPage = await agent.get(
+      tasksUrl(workspaceId, projectId, `?limit=2&cursor=${firstBody.data.nextCursor}`),
+    );
+    const secondBody = secondPage.body as TaskListResponse;
+
+    expect(secondBody.data.tasks.map((task) => task.title)).toEqual(['First']);
+    expect(secondBody.data.nextCursor).toBeNull();
+    expect(third.id).not.toBe(second.id);
+  });
+
+  it('searches title and description case-insensitively and skips deleted tasks', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+    const projectId = await createProjectAs(agent, workspaceId, 'Website');
+
+    await createTaskAs(agent, workspaceId, projectId, { title: 'Alpha task' });
+    await createTaskAs(agent, workspaceId, projectId, {
+      title: 'Beta task',
+      description: 'Needs a needle',
+    });
+    const deleted = await createTaskAs(agent, workspaceId, projectId, { title: 'Alpha deleted' });
+
+    await agent.delete(tasksUrl(workspaceId, projectId, `/${deleted.id}`));
+
+    const byTitle = await agent.get(tasksUrl(workspaceId, projectId, '?q=ALPHA'));
+    const byDescription = await agent.get(tasksUrl(workspaceId, projectId, '?q=NEEDLE'));
+
+    expect((byTitle.body as TaskListResponse).data.tasks.map((task) => task.title)).toEqual([
+      'Alpha task',
+    ]);
+    expect((byDescription.body as TaskListResponse).data.tasks.map((task) => task.title)).toEqual([
+      'Beta task',
+    ]);
+  });
+
+  it('composes search with status and assignee filters', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+    const projectId = await createProjectAs(agent, workspaceId, 'Website');
+
+    await createTaskAs(agent, workspaceId, projectId, { title: 'Ship docs', status: 'DONE' });
+    await createTaskAs(agent, workspaceId, projectId, {
+      title: 'Ship code',
+      status: 'TODO',
+      assigneeId: owner.id,
+    });
+
+    const done = await agent.get(tasksUrl(workspaceId, projectId, '?q=ship&status=DONE'));
+    const mine = await agent.get(tasksUrl(workspaceId, projectId, '?q=ship&assignee=me'));
+
+    expect((done.body as TaskListResponse).data.tasks.map((task) => task.title)).toEqual([
+      'Ship docs',
+    ]);
+    expect((mine.body as TaskListResponse).data.tasks.map((task) => task.title)).toEqual([
+      'Ship code',
+    ]);
+  });
+
+  it('never searches another project', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+    const projectA = await createProjectAs(agent, workspaceId, 'Project A');
+    const projectB = await createProjectAs(agent, workspaceId, 'Project B');
+
+    await createTaskAs(agent, workspaceId, projectA, { title: 'Alpha mine' });
+    await createTaskAs(agent, workspaceId, projectB, { title: 'Alpha secret' });
+
+    const response = await agent.get(tasksUrl(workspaceId, projectA, '?q=alpha'));
+
+    expect((response.body as TaskListResponse).data.tasks.map((task) => task.title)).toEqual([
+      'Alpha mine',
+    ]);
+  });
+
+  it('rejects an invalid q, limit or cursor', async () => {
+    const owner = await createUser('owner@worknest.test');
+    const app = buildApp();
+    const agent = await signIn(app, owner.email);
+    const workspaceId = await createWorkspaceAs(agent, 'Acme');
+    const projectId = await createProjectAs(agent, workspaceId, 'Website');
+
+    const emptyQuery = await agent.get(tasksUrl(workspaceId, projectId, '?q='));
+    const zeroLimit = await agent.get(tasksUrl(workspaceId, projectId, '?limit=0'));
+    const overLimit = await agent.get(tasksUrl(workspaceId, projectId, '?limit=101'));
+    const badCursor = await agent.get(tasksUrl(workspaceId, projectId, '?cursor=not-a-uuid'));
+
+    for (const response of [emptyQuery, zeroLimit, overLimit, badCursor]) {
+      expect(response.status).toBe(400);
+      expect((response.body as ErrorBody).error.code).toBe('INVALID_REQUEST');
+    }
   });
 });

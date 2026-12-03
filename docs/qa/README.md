@@ -33,6 +33,9 @@ Start from [`_template.md`](_template.md). A useful guide has:
 
 ## Guides
 
-| Guide                                | Milestone | Scope                                                        |
-| ------------------------------------ | --------- | ------------------------------------------------------------ |
-| [M5-workspaces.md](M5-workspaces.md) | M5        | Workspaces, membership, roles, session and tenant boundaries |
+| Guide                                              | Milestone | Scope                                                          |
+| -------------------------------------------------- | --------- | -------------------------------------------------------------- |
+| [M5-workspaces.md](M5-workspaces.md)               | M5        | Workspaces, membership, roles, session and tenant boundaries   |
+| [M6-projects.md](M6-projects.md)                   | M6        | Projects, archive/restore, filters and role visibility         |
+| [M7-tasks.md](M7-tasks.md)                         | M7        | Tasks, filters, inline changes, soft delete, archived projects |
+| [M8-search-pagination.md](M8-search-pagination.md) | M8        | Text search, cursor paging, Load more and deferred indexes     |

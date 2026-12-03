@@ -42,6 +42,23 @@ export interface TaskListFilter {
   assignee: string;
 }
 
+/** One page of tasks plus the cursor for the next page, if any. */
+export interface TaskPage {
+  tasks: TaskSummary[];
+  nextCursor: string | null;
+}
+
+/**
+ * Query options for a task list. Filters default on the server, so a caller can
+ * send only the values that differ from the default.
+ */
+export interface TaskListParams extends Partial<TaskListFilter> {
+  /** Matches a task's title or description. */
+  q?: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   TODO: 'To do',
   IN_PROGRESS: 'In progress',

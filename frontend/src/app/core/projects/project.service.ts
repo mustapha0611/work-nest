@@ -1,12 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
-import type { ProjectStatusFilter, ProjectSummary } from './project.models';
+import type { ProjectListParams, ProjectPage, ProjectSummary } from './project.models';
 
 interface ProjectListResponse {
-  data: {
-    projects: ProjectSummary[];
-  };
+  data: ProjectPage;
 }
 
 interface ProjectResponse {
@@ -30,10 +28,30 @@ export interface UpdateProjectInput {
 export class ProjectService {
   private readonly http = inject(HttpClient);
 
-  list(workspaceId: string, filter: ProjectStatusFilter = 'active'): Observable<ProjectSummary[]> {
+  /**
+   * One page of projects. Omitted options fall back to the API defaults
+   * (`status=active`, `limit=20`), so an empty search never sends `q=`.
+   */
+  list(workspaceId: string, params: ProjectListParams = {}): Observable<ProjectPage> {
+    const query: Record<string, string> = {
+      status: params.status ?? 'active',
+    };
+
+    if (params.q) {
+      query['q'] = params.q;
+    }
+
+    if (params.cursor) {
+      query['cursor'] = params.cursor;
+    }
+
+    if (params.limit !== undefined) {
+      query['limit'] = String(params.limit);
+    }
+
     return this.http
-      .get<ProjectListResponse>(this.base(workspaceId), { params: { status: filter } })
-      .pipe(map((response) => response.data.projects));
+      .get<ProjectListResponse>(this.base(workspaceId), { params: query })
+      .pipe(map((response) => response.data));
   }
 
   create(workspaceId: string, name: string, description?: string): Observable<ProjectSummary> {

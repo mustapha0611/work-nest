@@ -2,13 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   type OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { describeProjectError } from '../../../core/projects/project-errors';
 import {
   isProjectStatusFilter,
@@ -42,6 +45,10 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
+/** One page is small enough to scan and large enough to avoid chatty requests. */
+const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+
 /**
  * The Projects section of a workspace.
  *
@@ -59,14 +66,20 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
 export class ProjectListSection implements OnInit {
   private readonly projectService = inject(ProjectService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly workspaceId = input.required<string>();
   readonly callerRole = input.required<WorkspaceRole>();
 
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly loading = signal(true);
+  protected readonly loadingMore = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly filter = signal<ProjectStatusFilter>('active');
+  protected readonly nextCursor = signal<string | null>(null);
+
+  protected readonly search = this.formBuilder.control('');
+  private readonly searchTerm = signal('');
 
   protected readonly form = this.formBuilder.group({
     name: ['', [Validators.required]],
@@ -87,6 +100,10 @@ export class ProjectListSection implements OnInit {
   );
 
   protected readonly emptyMessage = computed(() => {
+    if (this.searchTerm().length > 0) {
+      return 'No projects match your search.';
+    }
+
     switch (this.filter()) {
       case 'archived':
         return 'No archived projects.';
@@ -98,6 +115,23 @@ export class ProjectListSection implements OnInit {
   });
 
   ngOnInit(): void {
+    this.search.valueChanges
+      .pipe(
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => {
+        const term = value.trim();
+
+        if (term === this.searchTerm()) {
+          return;
+        }
+
+        this.searchTerm.set(term);
+        this.load();
+      });
+
     this.load();
   }
 
@@ -163,7 +197,10 @@ export class ProjectListSection implements OnInit {
         this.submitting.set(false);
         this.submitted.set(false);
         this.form.reset();
-        // A new project is active, so show the list where it will appear.
+        // A new project is active, so show the list where it will appear. The
+        // search is cleared too: a hidden new row would look like a failure.
+        this.search.setValue('', { emitEvent: false });
+        this.searchTerm.set('');
         this.filter.set('active');
         this.load();
       },
@@ -203,7 +240,7 @@ export class ProjectListSection implements OnInit {
       next: () => {
         this.pendingId.set(null);
         this.confirmingId.set(null);
-        this.load();
+        this.reloadLoadedWindow();
       },
       error: (error: unknown) => {
         this.pendingId.set(null);
@@ -229,19 +266,72 @@ export class ProjectListSection implements OnInit {
     this.load();
   }
 
-  private load(): void {
-    this.loading.set(true);
+  /** Fetches the next page and appends it; the first page is `load()`. */
+  protected loadMore(): void {
+    const cursor = this.nextCursor();
+
+    if (cursor === null || this.loadingMore()) {
+      return;
+    }
+
+    this.loadingMore.set(true);
     this.errorMessage.set(null);
 
-    this.projectService.list(this.workspaceId(), this.filter()).subscribe({
-      next: (projects) => {
-        this.projects.set(projects);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.errorMessage.set(describeProjectError(error, 'list'));
-      },
-    });
+    this.projectService
+      .list(this.workspaceId(), {
+        status: this.filter(),
+        ...(this.searchTerm() ? { q: this.searchTerm() } : {}),
+        cursor,
+        limit: PAGE_SIZE,
+      })
+      .subscribe({
+        next: (page) => {
+          this.projects.update((current) => [...current, ...page.projects]);
+          this.nextCursor.set(page.nextCursor);
+          this.loadingMore.set(false);
+        },
+        error: (error: unknown) => {
+          this.loadingMore.set(false);
+          this.errorMessage.set(describeProjectError(error, 'list'));
+        },
+      });
+  }
+
+  private load(): void {
+    this.loadWindow(PAGE_SIZE);
+  }
+
+  /**
+   * Refetches the rows already on screen instead of jumping back to page one.
+   * One request can rebuild a window of up to the server's 100-row cap; beyond
+   * that the window shrinks to 100, which is a documented limit, not a silent
+   * reset.
+   */
+  private reloadLoadedWindow(): void {
+    this.loadWindow(Math.min(100, Math.max(PAGE_SIZE, this.projects().length)));
+  }
+
+  private loadWindow(limit: number): void {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    this.nextCursor.set(null);
+
+    this.projectService
+      .list(this.workspaceId(), {
+        status: this.filter(),
+        ...(this.searchTerm() ? { q: this.searchTerm() } : {}),
+        limit,
+      })
+      .subscribe({
+        next: (page) => {
+          this.projects.set(page.projects);
+          this.nextCursor.set(page.nextCursor);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.errorMessage.set(describeProjectError(error, 'list'));
+        },
+      });
   }
 }

@@ -8,17 +8,17 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 
 ## Summary
 
-| Phase | Status            | Cycles | Last agent   | Notes                                                 |
-| ----- | ----------------- | ------ | ------------ | ----------------------------------------------------- |
-| 1     | awaiting_approval | 0/3    | orchestrator | Task API + 30 DB tests; DB suite 124/124              |
-| 2     | awaiting_approval | 0/3    | orchestrator | Tasks section + inline updates; 154 frontend tests    |
-| 3     | awaiting_approval | 0/3    | orchestrator | Docs, learning note 09, QA guide; API script executed |
+| Phase | Status   | Cycles | Last agent   | Notes                                                 |
+| ----- | -------- | ------ | ------------ | ----------------------------------------------------- |
+| 1     | approved | 0/3    | orchestrator | Task API + 30 DB tests; DB suite 124/124              |
+| 2     | approved | 0/3    | orchestrator | Tasks section + inline updates; 154 frontend tests    |
+| 3     | approved | 0/3    | orchestrator | Docs, learning note 09, QA guide; API script executed |
 
 ## Phase details
 
 ### Phase 1: Tasks API
 
-**Status:** awaiting_approval
+**Status:** approved
 **Cycles:** 0/3
 **Last updated:** 2026-12-02
 
@@ -67,7 +67,7 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 
 ### Phase 2: Tasks UI
 
-**Status:** awaiting_approval
+**Status:** approved
 **Cycles:** 0/3
 **Last updated:** 2026-12-02
 
@@ -112,7 +112,7 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 
 ### Phase 3: Docs and QA
 
-**Status:** awaiting_approval
+**Status:** approved
 **Cycles:** 0/3
 **Last updated:** 2026-12-02
 

@@ -19,6 +19,20 @@ export interface ProjectSummary {
   updatedAt: string;
 }
 
+/** One page of projects plus the cursor for the next page, if any. */
+export interface ProjectPage {
+  projects: ProjectSummary[];
+  nextCursor: string | null;
+}
+
+/** Query options for a project list. `q` matches name or description. */
+export interface ProjectListParams {
+  status?: ProjectStatusFilter;
+  q?: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
 const FILTERS: readonly ProjectStatusFilter[] = ['active', 'archived', 'all'];
 
 /** Narrows untrusted input, such as a `<select>` value, to a known filter. */
