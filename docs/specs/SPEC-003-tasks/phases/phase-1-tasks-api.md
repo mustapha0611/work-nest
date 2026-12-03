@@ -1,6 +1,6 @@
 # Phase 1: Tasks API
 
-**Status:** awaiting_approval
+**Status:** approved
 **Depends on:** SPEC-002 (projects, approved)
 
 ## Goal

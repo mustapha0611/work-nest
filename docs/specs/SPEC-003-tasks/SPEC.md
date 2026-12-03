@@ -1,6 +1,6 @@
 # SPEC-003: Tasks
 
-**Status:** Awaiting approval
+**Status:** Approved (2026-12-03)
 **Created:** 2026-12-02
 **Owner:** orchestrator
 

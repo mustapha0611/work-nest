@@ -21,7 +21,8 @@ Wrap the payload in `data`:
 }
 ```
 
-List endpoints will add a sibling `meta` object for pagination. Empty results return an empty
+List endpoints return their array with a sibling `nextCursor` inside `data`. `nextCursor` is the id of
+the last row on the page when more rows exist, or `null` on the last page. Empty results return an empty
 array, not a 404.
 
 ## Error responses
@@ -216,11 +217,25 @@ Removes a membership. A member may remove themselves (leave), subject to the las
 
 ### `GET /api/workspaces/:workspaceId/projects`
 
-Lists projects in a workspace. `status` is `active` (default), `archived` or `all`. Results are
-ordered by `createdAt` descending and capped at 100; pagination is deferred until the UI needs it.
+Lists projects in a workspace. Results are ordered by `id` descending; ids are UUID v7, so this is
+newest first. The list is paged with a keyset cursor rather than an offset.
 
-- **200** — `{ data: { projects: [{ id, name, description, status, archivedAt, createdAt, updatedAt }] } }`
-- **400** `INVALID_REQUEST` — malformed `workspaceId` or an unknown `status` value.
+Query parameters, all optional:
+
+| Name     | Values                      | Default  |
+| -------- | --------------------------- | -------- |
+| `status` | `active`, `archived`, `all` | `active` |
+| `q`      | 1–100 characters            | none     |
+| `limit`  | 1–100                       | 20       |
+| `cursor` | id of the last row seen     | none     |
+
+`q` matches `name` or `description`, case-insensitively. Changing the filter or the search resets the
+cursor; a cursor never widens the authorised workspace scope.
+
+- **200** — `{ data: { projects: [{ id, name, description, status, archivedAt, createdAt, updatedAt }], nextCursor } }`.
+  `nextCursor` is the last returned id when another page exists, otherwise `null`.
+- **400** `INVALID_REQUEST` — malformed `workspaceId`, an unknown `status` value, an empty or
+  over-long `q`, a `limit` outside 1–100, or a `cursor` that is not a UUID.
 - **401** `UNAUTHENTICATED` — no session.
 - **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
 
@@ -288,8 +303,9 @@ Restoring an active project is idempotent.
 
 ### `GET /api/workspaces/:workspaceId/projects/:projectId/tasks`
 
-Lists the project's non-deleted tasks, newest first, capped at 100. Every task route below runs
-behind the same chain: a session, a workspace membership, then a project scoped to that workspace.
+Lists the project's non-deleted tasks, newest first, paged with a keyset cursor. Every task route
+below runs behind the same chain: a session, a workspace membership, then a project scoped to that
+workspace.
 
 Query parameters, all optional:
 
@@ -298,11 +314,19 @@ Query parameters, all optional:
 | `status`   | `TODO`, `IN_PROGRESS`, `DONE`, `all`     | `all`   |
 | `priority` | `LOW`, `MEDIUM`, `HIGH`, `URGENT`, `all` | `all`   |
 | `assignee` | `any`, `me`, `unassigned`, or a user id  | `any`   |
+| `q`        | 1–100 characters                         | none    |
+| `limit`    | 1–100                                    | 20      |
+| `cursor`   | id of the last row seen                  | none    |
 
-- **200** — `{ data: { tasks: [{ id, projectId, title, description, status, priority, dueDate, assignee, createdBy, createdAt, updatedAt, deletedAt }] } }`.
+`q` matches `title` or `description`, case-insensitively, and composes with the three filters.
+Deleted tasks never match. Changing a filter or the search resets the cursor; a cursor never widens
+the authorised project scope.
+
+- **200** — `{ data: { tasks: [{ id, projectId, title, description, status, priority, dueDate, assignee, createdBy, createdAt, updatedAt, deletedAt }], nextCursor } }`.
   `assignee` is `{ id, displayName } | null`; `createdBy` is always present; `dueDate` is
-  `YYYY-MM-DD`.
-- **400** `INVALID_REQUEST` — malformed ids or an unknown filter value.
+  `YYYY-MM-DD`. `nextCursor` is the last returned id when another page exists, otherwise `null`.
+- **400** `INVALID_REQUEST` — malformed ids, an unknown filter value, an empty or over-long `q`, a
+  `limit` outside 1–100, or a `cursor` that is not a UUID.
 - **401** `UNAUTHENTICATED` — no session.
 - **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
 - **404** `PROJECT_NOT_FOUND` — no such project in this workspace.

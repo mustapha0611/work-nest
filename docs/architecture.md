@@ -66,8 +66,9 @@ to get an account today are the development seed and direct database access.
   gate enforces the minimum role and the service trusts `req.membership.role`.
 - Projects are archived, never deleted ([ADR 0005](decisions/0005-no-hard-deletes.md)). Archive sets
   `status = ARCHIVED` and `archivedAt`; restore reverses both. Both actions are idempotent.
-- The list filter (`active`, `archived`, `all`) is a query concept, not a stored status. It is applied
-  after the workspace scope and results are capped at 100 until pagination is justified.
+- The list filter (`active`, `archived`, `all`) and the `q` search narrow the workspace scope. Results
+  are ordered by `id` descending and paged with a keyset cursor (`limit` defaults to 20, maximum 100).
+  A cursor is the last id the caller already has, never a permission.
 
 ## Tasks
 
@@ -90,8 +91,26 @@ to get an account today are the development seed and direct database access.
   **409 `PROJECT_ARCHIVED`**. Archiving means "stop work", not "lose history".
 - `dueDate` is a calendar day (`YYYY-MM-DD`) stored at UTC midnight, so it does not drift with a
   viewer's timezone. Status and priority default to `TODO` and `MEDIUM`.
-- The list defaults to every status and priority, orders by `createdAt` descending, and is capped at 100. The `status`, `priority` and `assignee` (`any`, `me`, `unassigned`, user id) filters narrow
-  that authorised set; they can never widen it.
+- The list defaults to every status and priority, orders by `id` descending, and is paged with the
+  same cursor contract as projects. The `status`, `priority` and `assignee` (`any`, `me`,
+  `unassigned`, user id) filters and the `q` search narrow that authorised set; they can never widen
+  it. Deleted tasks never match a page or a search.
+
+## Search and pagination
+
+- Both list endpoints accept `q`, `limit` and `cursor` and return `nextCursor`. The shared contract
+  lives in `backend/src/lib/pagination.ts` so the two resources cannot drift.
+- Paging is **keyset**, not offset: order by `id desc` and filter `id < cursor`. Primary keys are UUID
+  v7, so id order is creation order. An offset would duplicate or skip rows when a row is inserted or
+  deleted between requests; the keyset predicate is stable.
+- The server fetches `limit + 1` rows. The extra row answers "is there another page?" without a second
+  `count` query, and the last returned id becomes `nextCursor`.
+- `q` compiles to `contains` with `mode: 'insensitive'`, which is `ILIKE '%q%'`. That cannot use a
+  btree index. No trigram index is added yet: it is a Later step justified by measured slow queries,
+  not by speculation. The existing `(workspaceId, status)` and `(projectId, status)` indexes still
+  narrow the rows before the text predicate runs.
+- The scope predicate is always applied first. Search, filters and a cursor can only remove rows from
+  the authorised set; a cursor from another workspace still returns that workspace's rows only.
 
 ## Boundaries
 

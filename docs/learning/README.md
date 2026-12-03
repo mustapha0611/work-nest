@@ -30,6 +30,8 @@ They are not API documentation. For the current system shape, read
 | [08-exercises.md](08-exercises.md)                                       | Project experiments: cross-tenant probes, role gates, idempotent lifecycle |
 | [09-tasks-and-soft-delete.md](09-tasks-and-soft-delete.md)               | Two-level scope, soft delete, assignee validation, calendar dates          |
 | [09-exercises.md](09-exercises.md)                                       | Task experiments: cross-project probes, soft delete, archived projects     |
+| [10-search-and-cursor-pagination.md](10-search-and-cursor-pagination.md) | Keyset cursors, `limit + 1`, `ILIKE` search, debounce and Load more        |
+| [10-exercises.md](10-exercises.md)                                       | Pagination experiments: drift, scope, debounce, loaded-window limits       |
 
 ## Code example style
 
@@ -45,5 +47,5 @@ these rules:
 
 ## Scope
 
-M7 (tasks) as of 2026-12-02. Notes are added per milestone rather than written up front; anything
-not yet implemented is described as a gap, not as a feature.
+M8 (search and cursor pagination) as of 2026-12-03. Notes are added per milestone rather than written
+up front; anything not yet implemented is described as a gap, not as a feature.

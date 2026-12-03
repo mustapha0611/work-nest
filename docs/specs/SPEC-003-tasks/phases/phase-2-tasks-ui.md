@@ -1,6 +1,6 @@
 # Phase 2: Tasks UI
 
-**Status:** awaiting_approval
+**Status:** approved
 **Depends on:** Phase 1
 
 ## Goal
