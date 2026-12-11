@@ -32,6 +32,8 @@ They are not API documentation. For the current system shape, read
 | [09-exercises.md](09-exercises.md)                                       | Task experiments: cross-project probes, soft delete, archived projects     |
 | [10-search-and-cursor-pagination.md](10-search-and-cursor-pagination.md) | Keyset cursors, `limit + 1`, `ILIKE` search, debounce and Load more        |
 | [10-exercises.md](10-exercises.md)                                       | Pagination experiments: drift, scope, debounce, loaded-window limits       |
+| [11-dashboard-aggregation.md](11-dashboard-aggregation.md)               | Scoped counts, one snapshot, archived/deleted exclusions, UTC overdue      |
+| [11-exercises.md](11-exercises.md)                                       | Dashboard experiments: scope, timezones, `groupBy`, transactions, a11y     |
 
 ## Code example style
 
@@ -47,5 +49,5 @@ these rules:
 
 ## Scope
 
-M8 (search and cursor pagination) as of 2026-12-03. Notes are added per milestone rather than written
+M9 (workspace dashboard) as of 2026-12-11. Notes are added per milestone rather than written
 up front; anything not yet implemented is described as a gap, not as a feature.

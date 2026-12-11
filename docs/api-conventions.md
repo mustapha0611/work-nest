@@ -153,6 +153,46 @@ Returns one workspace to a member. `role` is the caller's role in that workspace
 - **401** `UNAUTHENTICATED` — no session.
 - **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
 
+### `GET /api/workspaces/:workspaceId/dashboard`
+
+Returns the workspace overview for a member. Every number and row is scoped by the membership gate's
+`workspaceId`. Archived projects are counted, but their tasks are excluded from the live task numbers
+and the recent list. Soft-deleted tasks are excluded everywhere.
+
+- **200** — `{ data: { dashboard: { projectCounts, taskCounts, recentTasks } } }`.
+
+```json
+{
+  "data": {
+    "dashboard": {
+      "projectCounts": { "active": 2, "archived": 1 },
+      "taskCounts": { "todo": 4, "inProgress": 1, "done": 3, "overdue": 1 },
+      "recentTasks": [
+        {
+          "id": "0192...",
+          "projectId": "0192...",
+          "projectName": "Website",
+          "title": "Write the brief",
+          "status": "TODO",
+          "priority": "HIGH",
+          "dueDate": "2026-12-10",
+          "assignee": { "id": "0192...", "displayName": "Sam" },
+          "createdAt": "2026-12-11T09:00:00.000Z"
+        }
+      ]
+    }
+  }
+}
+```
+
+`overdue` counts non-`DONE` tasks whose `dueDate` is before today's UTC midnight; a task due today is
+not overdue. `recentTasks` contains at most five tasks, newest first by `id` (UUID v7). `assignee` is
+`{ id, displayName } | null`. An empty workspace returns zero counts and an empty array, not a 404.
+
+- **400** `INVALID_REQUEST` — `workspaceId` is not a UUID.
+- **401** `UNAUTHENTICATED` — no session.
+- **404** `WORKSPACE_NOT_FOUND` — no such workspace, or the caller is not a member.
+
 ### `GET /api/workspaces/:workspaceId/members`
 
 Lists the members of a workspace. Ordered by role rank (`OWNER`, `ADMIN`, `MEMBER`) and then by join
