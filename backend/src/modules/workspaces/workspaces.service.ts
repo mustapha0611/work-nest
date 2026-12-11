@@ -7,14 +7,19 @@ import { getPrismaClient } from '../../lib/prisma.js';
 import { canGrantRole, canManageMember } from './roles.js';
 import { slugCandidate, slugify } from './slug.js';
 import {
+  toDashboardRecentTask,
   toWorkspaceMember,
   toWorkspaceSummary,
+  type DashboardProjectCounts,
+  type DashboardTaskCounts,
+  type WorkspaceDashboard,
   type WorkspaceMember,
   type WorkspaceSummary,
 } from './workspaces.types.js';
 
 const MAX_SLUG_ATTEMPTS = 5;
 const SLUG_SUFFIX_BYTES = 3;
+const RECENT_TASK_LIMIT = 5;
 
 /**
  * The shape the member queries return: the membership row plus the three user
@@ -168,6 +173,87 @@ export async function getWorkspaceForMember(
     role,
     memberCount: workspace._count.memberships,
   });
+}
+
+/**
+ * Loads the workspace dashboard for a caller the access gate already admitted.
+ *
+ * Every query uses the gate's `workspaceId`, never a client-supplied one. The
+ * four reads run in one transaction so the counts and the recent rows describe
+ * the same snapshot; without that, a task created between two queries could be
+ * counted but never listed.
+ *
+ * Archived projects keep their tasks readable through the project routes, but
+ * they are history: only active projects contribute live task counts and recent
+ * tasks. Soft-deleted tasks are excluded everywhere, matching every task list.
+ */
+export async function getWorkspaceDashboard(workspaceId: string): Promise<WorkspaceDashboard> {
+  const prisma = getPrismaClient();
+  const today = startOfTodayUtc();
+
+  // One predicate for every live task query. Archived projects and deleted
+  // tasks are excluded before any status or date filter is applied.
+  const liveTasks = {
+    deletedAt: null,
+    project: { workspaceId, status: 'ACTIVE' as const },
+  } satisfies Prisma.TaskWhereInput;
+
+  const [activeProjects, archivedProjects, todo, inProgress, done, overdue, recentTasks] =
+    await prisma.$transaction([
+      prisma.project.count({ where: { workspaceId, status: 'ACTIVE' } }),
+      prisma.project.count({ where: { workspaceId, status: 'ARCHIVED' } }),
+      prisma.task.count({ where: { ...liveTasks, status: 'TODO' } }),
+      prisma.task.count({ where: { ...liveTasks, status: 'IN_PROGRESS' } }),
+      prisma.task.count({ where: { ...liveTasks, status: 'DONE' } }),
+      prisma.task.count({
+        where: { ...liveTasks, status: { not: 'DONE' }, dueDate: { lt: today } },
+      }),
+      prisma.task.findMany({
+        where: liveTasks,
+        orderBy: { id: 'desc' },
+        take: RECENT_TASK_LIMIT,
+        include: {
+          project: { select: { name: true } },
+          assignee: { select: { id: true, displayName: true } },
+        },
+      }),
+    ]);
+
+  const projectCounts: DashboardProjectCounts = {
+    active: activeProjects,
+    archived: archivedProjects,
+  };
+  const taskCounts: DashboardTaskCounts = { todo, inProgress, done, overdue };
+
+  return {
+    projectCounts,
+    taskCounts,
+    recentTasks: recentTasks.map((task) =>
+      toDashboardRecentTask({
+        id: task.id,
+        projectId: task.projectId,
+        projectName: task.project.name,
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        dueDate: task.dueDate,
+        assignee: task.assignee,
+        createdAt: task.createdAt,
+      }),
+    ),
+  };
+}
+
+/**
+ * Today's UTC midnight, matching how a task's calendar `dueDate` is stored.
+ *
+ * Comparing against a local midnight would make one task overdue for one member
+ * and not another, depending on their timezone.
+ */
+function startOfTodayUtc(): Date {
+  const now = new Date();
+
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 /**
