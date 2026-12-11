@@ -24,6 +24,15 @@ export function createApp({ env, logger }: AppDependencies): Express {
   app.disable('x-powered-by');
   app.use(helmet());
 
+  // Every API response depends on who is asking, and some carry a session
+  // cookie. `no-store` keeps a browser or a shared proxy from writing them to
+  // disk, where another user of the machine or another tenant of the proxy
+  // could read them. It is set before routing so error responses get it too.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   // A string `origin` makes the cors package advertise that origin on every
   // response, even to callers that did not send it. Comparing explicitly keeps
   // the allowlist honest and makes adding a second trusted origin obvious.

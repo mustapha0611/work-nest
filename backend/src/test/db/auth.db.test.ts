@@ -240,7 +240,10 @@ describe('POST /api/auth/login', () => {
 
   it('marks the cookie Secure in production', async () => {
     await createUser('secure@worknest.test');
-    const { app, env } = buildApp({ NODE_ENV: 'production' });
+    const { app, env } = buildApp({
+      NODE_ENV: 'production',
+      APP_ORIGIN: 'https://worknest.test',
+    });
 
     const response = await request(app)
       .post('/api/auth/login')

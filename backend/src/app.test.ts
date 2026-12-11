@@ -63,6 +63,17 @@ describe('request parsing', () => {
     expect(response.status).toBe(400);
     expect(body.error.code).toBe('INVALID_REQUEST');
   });
+
+  it('answers an oversized body with 413 instead of 500', async () => {
+    const response = await request(buildApp())
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'a@example.com', password: 'x'.repeat(200_000) }));
+    const body = response.body as ErrorBody;
+
+    expect(response.status).toBe(413);
+    expect(body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
 });
 
 describe('security headers', () => {
@@ -71,6 +82,19 @@ describe('security headers', () => {
 
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('forbids caching authenticated API responses', async () => {
+    const response = await request(buildApp()).get('/api/health');
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('also forbids caching an API error response', async () => {
+    const response = await request(buildApp()).get('/api/does-not-exist');
+
+    expect(response.status).toBe(404);
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 });
 

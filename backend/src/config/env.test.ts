@@ -40,4 +40,33 @@ describe('loadEnv', () => {
   it('rejects a database URL that is not a URL', () => {
     expect(() => loadEnv({ DATABASE_URL: 'worknest' })).toThrow(/DATABASE_URL/);
   });
+
+  it('refuses to start production on the development database', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'https://worknest.example',
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it('refuses a plain-http application origin in production', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        APP_ORIGIN: 'http://worknest.example',
+        DATABASE_URL: 'postgresql://worknest:secret@db.example:5432/worknest?schema=public',
+      }),
+    ).toThrow(/https/);
+  });
+
+  it('accepts an explicit production configuration', () => {
+    const env = loadEnv({
+      NODE_ENV: 'production',
+      APP_ORIGIN: 'https://worknest.example',
+      DATABASE_URL: 'postgresql://worknest:secret@db.example:5432/worknest?schema=public',
+    });
+
+    expect(env.NODE_ENV).toBe('production');
+  });
 });

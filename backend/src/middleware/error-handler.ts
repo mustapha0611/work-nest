@@ -62,6 +62,20 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
+    // A body over the configured limit throws with status 413. Mapping it here
+    // keeps a client mistake a 4xx instead of turning it into a logged 500.
+    if (isBodyParserError(error) && error.status === 413) {
+      const body: ApiErrorBody = {
+        error: {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'The request body is too large.',
+        },
+      };
+
+      res.status(413).json(body);
+      return;
+    }
+
     logger.error('Unhandled request error', {
       method: req.method,
       path: req.originalUrl,
