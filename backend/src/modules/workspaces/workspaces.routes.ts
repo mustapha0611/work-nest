@@ -19,6 +19,7 @@ export function createWorkspacesRouter(env: Env): Router {
   router.get('/', requireAuth, controller.list);
   router.post('/', requireAuth, controller.create);
   router.get('/:workspaceId', requireAuth, requireMember, controller.get);
+  router.get('/:workspaceId/dashboard', requireAuth, requireMember, controller.getDashboard);
   router.get('/:workspaceId/members', requireAuth, requireMember, controller.listMembers);
   router.post('/:workspaceId/members', requireAuth, requireAdmin, controller.addMember);
   router.patch(

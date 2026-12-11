@@ -2,15 +2,16 @@
 
 ## Current status
 
-M7 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
+M9 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
 one, and — depending on their role — list, add, promote, demote and remove members or leave, all
 behind a reusable membership gate. Inside a workspace, members can list and read projects, and an
 `ADMIN` or `OWNER` can create, edit, archive and restore them. Inside a project, every member can
-list, create and update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The Angular workspace
-list, its create form, the detail header, the members panel, the projects section and the project's
-tasks section are implemented, along with a project detail route. There is no registration: members
-are added by the email of an existing account, and email invitations are deferred, so the only ways
-to get an account today are the development seed and direct database access.
+list, create and update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The workspace page opens
+with a dashboard of live counts and recent tasks. The Angular workspace list, its create form, the
+detail header, the dashboard, the members panel, the projects section and the project's tasks section
+are implemented, along with a project detail route. There is no registration: members are added by
+the email of an existing account, and email invitations are deferred, so the only ways to get an
+account today are the development seed and direct database access.
 
 ## Authentication boundary
 
@@ -111,6 +112,26 @@ to get an account today are the development seed and direct database access.
   narrow the rows before the text predicate runs.
 - The scope predicate is always applied first. Search, filters and a cursor can only remove rows from
   the authorised set; a cursor from another workspace still returns that workspace's rows only.
+
+## Dashboard
+
+- `GET /api/workspaces/:workspaceId/dashboard` is a read-only aggregation behind the same session and
+  `MEMBER` membership gates as the rest of the workspace routes. The service receives only
+  `req.membership.workspaceId`; a client cannot name another workspace in a body or filter.
+- Project counts include every project in the workspace, grouped into active and archived. Task counts
+  cover only `deletedAt: null` tasks whose project is `ACTIVE` in that workspace: archived projects
+  keep their history, but they are not live work.
+- `overdue` is a count, not a stored state: non-`DONE` tasks whose calendar `dueDate` is before today's
+  UTC midnight. The same rule produces the per-row badge in the UI, so the number and the badges agree.
+- The six counts and the recent-task query run in one read transaction. The numbers and the five rows
+  therefore describe the same snapshot; a task created between two separate queries could otherwise be
+  counted but never listed.
+- Recent tasks are ordered by `id desc` and limited to five. UUID v7 ids are creation-ordered, so this
+  is "newest first" without a second sort column. Each row embeds the project name and the narrow
+  `{ id, displayName }` assignee shape; no email, session or internal column reaches the response.
+- No migration or index was added. The existing `(workspaceId, status)` and `(projectId, status)`
+  indexes narrow the scoped reads. There is no cache or polling yet: the dashboard loads with the
+  workspace page, and caching waits for measured load rather than speculation.
 
 ## Boundaries
 

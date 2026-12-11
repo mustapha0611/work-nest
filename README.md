@@ -3,8 +3,8 @@
 A learning-first, production-minded team project and task management platform.
 
 The repository currently contains the application skeleton, the database schema, the authentication
-flow, workspaces with membership and roles, projects, and project-scoped tasks across API and Angular
-screens.
+flow, workspaces with membership and roles, projects, project-scoped tasks, and a workspace dashboard
+across API and Angular screens.
 
 ## Stack
 
@@ -118,6 +118,11 @@ survives. An archived project keeps its tasks readable but read-only. The manual
 [M7 QA guide](docs/qa/M7-tasks.md) plus the
 [M8 search and pagination guide](docs/qa/M8-search-pagination.md).
 
+The workspace page opens with an **Overview** dashboard: active and archived project counts, to-do,
+in-progress, done and overdue task counts, and the five newest tasks across active projects. Archived
+projects keep their history but are excluded from live task numbers; soft-deleted tasks disappear
+from every count. The manual path is the [M9 dashboard guide](docs/qa/M9-dashboard.md).
+
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
 
@@ -138,8 +143,8 @@ backend/
     modules/tasks/      Project-scoped task routes, filters and soft delete
     routes/             Mounts module routers under /api
 frontend/
-  src/app/core/         App-wide auth state, guards and HTTP services for workspaces, projects and tasks
-  src/app/features/     Login, workspace list/detail, projects, tasks and API status screens
+  src/app/core/         App-wide auth state, guards and HTTP services for workspaces, projects, tasks and the dashboard
+  src/app/features/     Login, workspace list/detail, dashboard, projects, tasks and API status screens
   src/app/shared/ui/    Button, badge, text-field and select-field primitives
   src/app/app.routes.ts Route table (lazy feature routes)
   src/app/              Root shell and application configuration
@@ -158,7 +163,7 @@ docs/                   Architecture, API conventions, design system, permission
 
 ## Roadmap
 
-M8 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
+M9 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
 table lists what each milestone delivered.
 
 | Milestone | Scope                                                       |
@@ -172,3 +177,4 @@ table lists what each milestone delivered.
 | M6        | Projects                                                    |
 | M7        | Tasks                                                       |
 | M8        | Search and cursor pagination for projects and tasks         |
+| M9        | Workspace dashboard with live counts and recent tasks       |

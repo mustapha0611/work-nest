@@ -29,6 +29,7 @@ import { Badge, type BadgeTone } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { SelectField, type SelectOption } from '../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../shared/ui/text-field/text-field';
+import { DashboardSection } from '../../dashboard/dashboard-section/dashboard-section';
 import { ProjectListSection } from '../../projects/project-list-section/project-list-section';
 
 const NOT_FOUND_MESSAGE = 'Workspace not found, or you no longer have access.';
@@ -88,6 +89,7 @@ function toRoleOption(role: WorkspaceRole): SelectOption {
     Button,
     SelectField,
     TextField,
+    DashboardSection,
     ProjectListSection,
   ],
   templateUrl: './workspace-detail-page.html',

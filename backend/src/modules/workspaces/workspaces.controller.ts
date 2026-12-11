@@ -11,6 +11,7 @@ import {
   addWorkspaceMember,
   changeMemberRole,
   createWorkspace,
+  getWorkspaceDashboard,
   getWorkspaceForMember,
   listWorkspaceMembers,
   listWorkspacesForUser,
@@ -21,6 +22,7 @@ export interface WorkspacesController {
   list: RequestHandler;
   create: RequestHandler;
   get: RequestHandler;
+  getDashboard: RequestHandler;
   listMembers: RequestHandler;
   addMember: RequestHandler;
   changeMemberRole: RequestHandler;
@@ -136,6 +138,16 @@ export function createWorkspacesController(): WorkspacesController {
     res.status(200).json({ data: { members } });
   };
 
+  const getDashboard: RequestHandler = async (req, res) => {
+    const membership = requireMembership(req);
+
+    // The gate already validated the path id and proved the membership. Its
+    // workspace id is the only scope the dashboard queries use.
+    const dashboard = await getWorkspaceDashboard(membership.workspaceId);
+
+    res.status(200).json({ data: { dashboard } });
+  };
+
   const addMember: RequestHandler = async (req, res) => {
     const user = req.user;
 
@@ -216,5 +228,14 @@ export function createWorkspacesController(): WorkspacesController {
     res.status(204).end();
   };
 
-  return { list, create, get, listMembers, addMember, changeMemberRole: changeRole, removeMember };
+  return {
+    list,
+    create,
+    get,
+    getDashboard,
+    listMembers,
+    addMember,
+    changeMemberRole: changeRole,
+    removeMember,
+  };
 }

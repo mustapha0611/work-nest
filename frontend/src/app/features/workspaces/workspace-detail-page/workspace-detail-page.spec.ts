@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { of, type Observable, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService, type AuthUser } from '../../../core/auth/auth.service';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ProjectService } from '../../../core/projects/project.service';
 import type {
   WorkspaceMember,
@@ -89,6 +90,18 @@ describe('WorkspaceDetailPage', () => {
         {
           provide: ProjectService,
           useValue: { list: () => of({ projects: [], nextCursor: null }) },
+        },
+        // The dashboard section owns its request too.
+        {
+          provide: DashboardService,
+          useValue: {
+            get: () =>
+              of({
+                projectCounts: { active: 0, archived: 0 },
+                taskCounts: { todo: 0, inProgress: 0, done: 0, overdue: 0 },
+                recentTasks: [],
+              }),
+          },
         },
         { provide: AuthService, useValue: { user: () => authUser } },
         {

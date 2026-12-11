@@ -2,7 +2,7 @@
 
 ## Status
 
-M7. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
+M9. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
 `frontend/src/app/shared/ui/`:
 
 - `button[wn-button]` — primary, secondary, ghost and danger actions.
@@ -10,9 +10,9 @@ M7. The token layer lives in `frontend/src/styles/tokens.css`, and the primitive
 - `wn-text-field` — a labelled input that works with Angular reactive forms.
 - `wn-select-field` — a labelled native `<select>` for small local choices.
 
-The login screen, the workspace list and detail pages, the projects section, the project detail page,
-its tasks section and the diagnostics page compose these primitives. New primitives are added when a
-milestone needs them, not up front.
+The login screen, the workspace list and detail pages, the dashboard section, the projects section,
+the project detail page, its tasks section and the diagnostics page compose these primitives. New
+primitives are added when a milestone needs them, not up front.
 
 ## Projects section
 
@@ -53,6 +53,24 @@ a list of task cards.
 - Filters are selects rather than free text so an unknown value cannot be typed; the component still
   narrows the emitted string before sending it.
 - Members see the create form and inline controls but never delete; the API re-checks the role.
+
+## Dashboard section
+
+The dashboard is the first section on the workspace detail page. It is a feature composition, not a
+new primitive: an **Overview** heading, two labelled stat groups and a recent-task list.
+
+- **Projects** group: active and archived project cards.
+- **Tasks** group: to do, in progress, done and overdue cards. Overdue uses the danger background and
+  border, and its label says **Overdue**, so the colour is reinforcement rather than the only signal.
+- Each card is a `<li>` with a large value and a text label. Six small cards wrap on narrow screens
+  (`minmax(8rem, 1fr)`), so the page never scrolls horizontally at 360px.
+- **Recent tasks** lists at most five rows. A row shows the title as a project link, a status badge,
+  a danger **Overdue** badge when the same UTC rule applies, and a meta line with project name,
+  priority, optional due date and assignee.
+- The section owns its request: a polite status while loading, an alert with **Try again** on failure,
+  and **No tasks in active projects yet.** inside an otherwise visible set of counts.
+- The UI mirrors the API's overdue rule for the row badge. The count itself always comes from the
+  server; the client does not recount.
 
 ## Principles
 
