@@ -470,6 +470,9 @@ describe('WorkspaceDetailPage', () => {
 
     expect(text(fixture)).toContain('Remove Sam?');
     expect(removeMember).not.toHaveBeenCalled();
+    expect(
+      (fixture.nativeElement.querySelector('.confirm-inline') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
 
     button(fixture, 'Cancel').click();
     fixture.detectChanges();

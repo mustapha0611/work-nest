@@ -146,6 +146,11 @@ describe('ProjectListSection', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Archive this project?');
+    expect(
+      (fixture.nativeElement.querySelector('.project__confirm') as HTMLElement).getAttribute(
+        'role',
+      ),
+    ).toBe('status');
 
     button(fixture, 'Confirm archive').click();
     fixture.detectChanges();
@@ -180,6 +185,9 @@ describe('ProjectListSection', () => {
     const fixture = createSection('OWNER');
 
     expect(text(fixture)).toContain('No active projects yet.');
+    expect(
+      (fixture.nativeElement.querySelector('.state') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
 
     const select = fixture.nativeElement.querySelector(
       'select#project-filter',
