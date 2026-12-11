@@ -16,24 +16,26 @@ They are not API documentation. For the current system shape, read
 
 ## Index
 
-| Note                                                                     | Covers                                                                     |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| [01-request-lifecycle.md](01-request-lifecycle.md)                       | What happens between a click and a JSON response; Express middleware order |
-| [02-backend-runtime.md](02-backend-runtime.md)                           | Node process model, ESM, TypeScript build split, config, errors, shutdown  |
-| [03-security-basics.md](03-security-basics.md)                           | Helmet, CORS versus same-origin, the dev proxy, what must never be logged  |
-| [04-frontend-notes.md](04-frontend-notes.md)                             | Zoneless change detection, signal state machines, service boundaries       |
-| [05-tooling-and-decisions.md](05-tooling-and-decisions.md)               | npm workspaces, two TypeScript versions, lint configs, accepted trade-offs |
-| [06-exercises.md](06-exercises.md)                                       | Reversible experiments and review questions                                |
-| [07-workspaces-and-authorization.md](07-workspaces-and-authorization.md) | Tenancy, 404 versus 403, server-side role rules, last-owner invariant      |
-| [07-exercises.md](07-exercises.md)                                       | Membership experiments: probe access, break ordering, test the last owner  |
-| [08-projects-and-lifecycle.md](08-projects-and-lifecycle.md)             | Child resources, scope-first queries, archive versus delete, filters       |
-| [08-exercises.md](08-exercises.md)                                       | Project experiments: cross-tenant probes, role gates, idempotent lifecycle |
-| [09-tasks-and-soft-delete.md](09-tasks-and-soft-delete.md)               | Two-level scope, soft delete, assignee validation, calendar dates          |
-| [09-exercises.md](09-exercises.md)                                       | Task experiments: cross-project probes, soft delete, archived projects     |
-| [10-search-and-cursor-pagination.md](10-search-and-cursor-pagination.md) | Keyset cursors, `limit + 1`, `ILIKE` search, debounce and Load more        |
-| [10-exercises.md](10-exercises.md)                                       | Pagination experiments: drift, scope, debounce, loaded-window limits       |
-| [11-dashboard-aggregation.md](11-dashboard-aggregation.md)               | Scoped counts, one snapshot, archived/deleted exclusions, UTC overdue      |
-| [11-exercises.md](11-exercises.md)                                       | Dashboard experiments: scope, timezones, `groupBy`, transactions, a11y     |
+| Note                                                                     | Covers                                                                       |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [01-request-lifecycle.md](01-request-lifecycle.md)                       | What happens between a click and a JSON response; Express middleware order   |
+| [02-backend-runtime.md](02-backend-runtime.md)                           | Node process model, ESM, TypeScript build split, config, errors, shutdown    |
+| [03-security-basics.md](03-security-basics.md)                           | Helmet, CORS versus same-origin, the dev proxy, what must never be logged    |
+| [04-frontend-notes.md](04-frontend-notes.md)                             | Zoneless change detection, signal state machines, service boundaries         |
+| [05-tooling-and-decisions.md](05-tooling-and-decisions.md)               | npm workspaces, two TypeScript versions, lint configs, accepted trade-offs   |
+| [06-exercises.md](06-exercises.md)                                       | Reversible experiments and review questions                                  |
+| [07-workspaces-and-authorization.md](07-workspaces-and-authorization.md) | Tenancy, 404 versus 403, server-side role rules, last-owner invariant        |
+| [07-exercises.md](07-exercises.md)                                       | Membership experiments: probe access, break ordering, test the last owner    |
+| [08-projects-and-lifecycle.md](08-projects-and-lifecycle.md)             | Child resources, scope-first queries, archive versus delete, filters         |
+| [08-exercises.md](08-exercises.md)                                       | Project experiments: cross-tenant probes, role gates, idempotent lifecycle   |
+| [09-tasks-and-soft-delete.md](09-tasks-and-soft-delete.md)               | Two-level scope, soft delete, assignee validation, calendar dates            |
+| [09-exercises.md](09-exercises.md)                                       | Task experiments: cross-project probes, soft delete, archived projects       |
+| [10-search-and-cursor-pagination.md](10-search-and-cursor-pagination.md) | Keyset cursors, `limit + 1`, `ILIKE` search, debounce and Load more          |
+| [10-exercises.md](10-exercises.md)                                       | Pagination experiments: drift, scope, debounce, loaded-window limits         |
+| [11-dashboard-aggregation.md](11-dashboard-aggregation.md)               | Scoped counts, one snapshot, archived/deleted exclusions, UTC overdue        |
+| [11-exercises.md](11-exercises.md)                                       | Dashboard experiments: scope, timezones, `groupBy`, transactions, a11y       |
+| [12-openapi-and-reviews.md](12-openapi-and-reviews.md)                   | Schema-first contracts, OpenAPI components, security schemes, scoped reviews |
+| [12-exercises.md](12-exercises.md)                                       | Contract experiments: coverage, schema drift, review findings, keyboard QA   |
 
 ## Code example style
 
@@ -49,5 +51,5 @@ these rules:
 
 ## Scope
 
-M9 (workspace dashboard) as of 2026-12-11. Notes are added per milestone rather than written
-up front; anything not yet implemented is described as a gap, not as a feature.
+M10 (OpenAPI contract and hardening reviews) as of 2026-12-11. Notes are added per milestone rather
+than written up front; anything not yet implemented is described as a gap, not as a feature.
