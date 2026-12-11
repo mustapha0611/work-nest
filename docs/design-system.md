@@ -2,7 +2,7 @@
 
 ## Status
 
-M9. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
+M10. The token layer lives in `frontend/src/styles/tokens.css`, and the primitives live in
 `frontend/src/app/shared/ui/`:
 
 - `button[wn-button]` — primary, secondary, ghost and danger actions.
@@ -71,6 +71,28 @@ new primitive: an **Overview** heading, two labelled stat groups and a recent-ta
   and **No tasks in active projects yet.** inside an otherwise visible set of counts.
 - The UI mirrors the API's overdue rule for the row badge. The count itself always comes from the
   server; the client does not recount.
+
+## Accessibility patterns (M10)
+
+The M10 review fixed three code-level gaps and confirmed the rest of the patterns below. The full
+findings and their status are in [the accessibility review](reviews/accessibility-M10.md); the browser
+and screen-reader checks are `NOT RUN` in the [M10 QA guide](qa/M10-openapi-and-reviews.md).
+
+- **Every page route declares a title** in `app.routes.ts` (`Sign in · WorkNest`,
+  `Workspaces · WorkNest`, …). Angular's default title strategy writes it to `document.title` on
+  navigation. `app.routes.spec.ts` fails if a page route is added without one.
+- **State changes that appear in place use a live region.** Loading text is `role="status"`; form and
+  page errors are `role="alert"`; confirmation prompts (remove a member, archive a project, delete a
+  task) and empty states are `role="status"`. They are expected changes, so polite is the right
+  politeness. Do not wrap an error in `status`; it needs `alert`.
+- **The task count is a live region** with `aria-atomic="true"`, so a filter or page change announces
+  the whole phrase ("3 tasks") rather than a diff.
+- **Status is never colour-only.** Badges always carry a word, and an overdue task says _Overdue_.
+- **Focus is visible** through the global `:focus-visible` outline and per-control border rules.
+- **Transitions animate colour only**, and `prefers-reduced-motion` removes the button transition.
+
+Focus is not moved after client-side navigation yet. That is A11Y-4, deliberately deferred until a
+manual keyboard and screen-reader pass can tune it.
 
 ## Principles
 

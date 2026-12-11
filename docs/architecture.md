@@ -2,16 +2,18 @@
 
 ## Current status
 
-M9 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
+M10 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
 one, and — depending on their role — list, add, promote, demote and remove members or leave, all
 behind a reusable membership gate. Inside a workspace, members can list and read projects, and an
 `ADMIN` or `OWNER` can create, edit, archive and restore them. Inside a project, every member can
 list, create and update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The workspace page opens
 with a dashboard of live counts and recent tasks. The Angular workspace list, its create form, the
 detail header, the dashboard, the members panel, the projects section and the project's tasks section
-are implemented, along with a project detail route. There is no registration: members are added by
-the email of an existing account, and email invitations are deferred, so the only ways to get an
-account today are the development seed and direct database access.
+are implemented, along with a project detail route. The API publishes an OpenAPI 3.1 contract generated
+from its Zod schemas, and M10 also recorded a scoped security review and an accessibility review with
+their fixes. There is no registration: members are added by the email of an existing account, and
+email invitations are deferred, so the only ways to get an account today are the development seed and
+direct database access.
 
 ## Authentication boundary
 
@@ -33,6 +35,30 @@ account today are the development seed and direct database access.
   15 minutes). The store is per process; moving to multiple API instances requires a shared store.
 - Session lifetime is absolute (7 days by default) with no sliding renewal. The database row is the only
   clock the server trusts.
+
+## API contract
+
+- The OpenAPI 3.1 document is generated at startup from the Zod schemas the controllers use, so the
+  request contract and the validation boundary cannot disagree ([ADR 0009](decisions/0009-openapi-generated-from-zod.md)).
+  `backend/src/openapi/` owns the registry, component schemas, per-domain path modules and the docs
+  router; it describes the Express routers and does not serve their traffic.
+- `GET /api/openapi.json` is always mounted, because it is a contract rather than a secret.
+  `GET /api/docs` (Swagger UI) is mounted only when `NODE_ENV !== 'production'`. The development route
+  removes Helmet's CSP header for the Swagger bundle; the route does not exist in production.
+- The cookie security scheme names the cookie from `Env.SESSION_COOKIE_NAME`, and the registry is built
+  per app instance so tests with different configurations do not leak into each other.
+- Request bodies reuse the validation schemas directly. Response components are hand-written next to
+  the DTOs because the API returns mapped shapes, not Prisma rows.
+- Coverage is an explicit expected-operation list (23 today), compared with the document in both
+  directions. Express 5 does not expose mount paths, so there is no router-walk drift test; adding an
+  endpoint means updating the path module and the list, and review is the backstop.
+- Security and accessibility were reviewed at M10 as scoped passes, not certifications. Findings and
+  their status live in [the security review](reviews/security-M10.md) and
+  [the accessibility review](reviews/accessibility-M10.md); browser and assistive-technology cases
+  remain `NOT RUN` in the [M10 QA guide](qa/M10-openapi-and-reviews.md).
+- `loadEnv` now refuses to start production on an http `APP_ORIGIN` or the development `DATABASE_URL`.
+  Every `/api` response carries `Cache-Control: no-store`; a malformed body is 400 and an oversized one
+  is 413, not 500.
 
 ## Workspace tenancy and authorization
 
@@ -158,6 +184,8 @@ backend/
   src/modules/projects/   Workspace-scoped project CRUD, status filter, archive/restore and the project gate
   src/modules/tasks/      Project-scoped task CRUD, filters, soft delete and assignee validation
   src/modules/<domain>/  Route + controller (and services/data access when needed)
+  src/openapi/           Registry, component schemas and path modules; generates /api/openapi.json
+  src/openapi/docs-router.ts  Serves the contract always and Swagger UI outside production
   src/routes/index.ts    createApiRouter(env) mounts module routers under /api
   src/test/db/           Integration tests that need a live PostgreSQL
   prisma/seed.ts         Development-only demo and teammate accounts; refuses to run in production
@@ -274,9 +302,12 @@ permissions — is mapped in [orchestration.md](orchestration.md). The executabl
 - Accounts are deactivated, not deleted: [ADR 0006](decisions/0006-user-deactivation.md)
 - Database-backed opaque session tokens: [ADR 0007](decisions/0007-sessions.md)
 - Workspace tenancy and role hierarchy: [ADR 0008](decisions/0008-workspace-tenancy-and-roles.md)
+- OpenAPI document generated from Zod schemas: [ADR 0009](decisions/0009-openapi-generated-from-zod.md)
 
 ## Decisions still open
 
 - Angular styling and component strategy beyond plain CSS tokens.
 - CSRF strategy if the API is ever served cross-origin from the app (see ADR 0007).
 - Deployment target and environment strategy, including `TRUST_PROXY` and the shared rate-limit store.
+- Production image contents: exclude the Prisma CLI and `swagger-ui-express` if the build can do so
+  without breaking startup (M11).

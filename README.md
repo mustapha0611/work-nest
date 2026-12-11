@@ -4,7 +4,8 @@ A learning-first, production-minded team project and task management platform.
 
 The repository currently contains the application skeleton, the database schema, the authentication
 flow, workspaces with membership and roles, projects, project-scoped tasks, and a workspace dashboard
-across API and Angular screens.
+across API and Angular screens. The API publishes an OpenAPI 3.1 contract generated from its Zod
+schemas, with a development Swagger UI.
 
 ## Stack
 
@@ -126,6 +127,18 @@ from every count. The manual path is the [M9 dashboard guide](docs/qa/M9-dashboa
 The endpoints, status codes and cookie behaviour are documented in
 [API conventions](docs/api-conventions.md#authentication).
 
+## API documentation
+
+The running API serves its machine-readable contract at `GET /api/openapi.json` (OpenAPI 3.1) and an
+interactive reference at `http://localhost:3000/api/docs` during development. The contract is generated
+from the same Zod schemas that validate requests, so it cannot describe a body the server would reject
+([ADR 0009](docs/decisions/0009-openapi-generated-from-zod.md)).
+
+`/api/docs` is not mounted when `NODE_ENV=production`; `/api/openapi.json` stays available because it
+is a contract, not a secret. M10 also recorded a [security review](docs/reviews/security-M10.md) and an
+[accessibility review](docs/reviews/accessibility-M10.md); browser and assistive-technology checks are
+`NOT RUN` in the [M10 QA guide](docs/qa/M10-openapi-and-reviews.md).
+
 ## Project structure
 
 ```text
@@ -141,6 +154,7 @@ backend/
     modules/workspaces/ Workspace and membership routes, role rules and tenancy gate
     modules/projects/   Project routes, archive/restore and the scoped project gate
     modules/tasks/      Project-scoped task routes, filters and soft delete
+    openapi/            Registry and path modules; serves /api/openapi.json and dev Swagger UI
     routes/             Mounts module routers under /api
 frontend/
   src/app/core/         App-wide auth state, guards and HTTP services for workspaces, projects, tasks and the dashboard
@@ -158,12 +172,14 @@ docs/                   Architecture, API conventions, design system, permission
 - [API conventions](docs/api-conventions.md)
 - [Design system](docs/design-system.md)
 - [QA guides](docs/qa/README.md) — manual verification scripts, one per milestone
+- [Security review (M10)](docs/reviews/security-M10.md)
+- [Accessibility review (M10)](docs/reviews/accessibility-M10.md)
 - [Decision records](docs/decisions/)
 - [Learning notes](docs/learning/README.md) — why the code is shaped this way, plus exercises
 
 ## Roadmap
 
-M9 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
+M10 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
 table lists what each milestone delivered.
 
 | Milestone | Scope                                                       |
@@ -178,3 +194,4 @@ table lists what each milestone delivered.
 | M7        | Tasks                                                       |
 | M8        | Search and cursor pagination for projects and tasks         |
 | M9        | Workspace dashboard with live counts and recent tasks       |
+| M10       | OpenAPI contract, security review and accessibility review  |

@@ -3,6 +3,24 @@
 These rules are enforced by the running API in `backend/`. Update this document when behavior
 changes.
 
+## Machine-readable contract
+
+The authoritative contract is generated at startup from the same Zod schemas that validate requests.
+It is not a second, hand-written source of truth ([ADR 0009](decisions/0009-openapi-generated-from-zod.md)).
+
+- `GET /api/openapi.json` — OpenAPI 3.1 document. Always available, in every environment.
+- `GET /api/docs` — Swagger UI. Available only when `NODE_ENV !== 'production'`; the route is not
+  mounted in production.
+
+The document uses the relative server `/api`, declares the session cookie as an `apiKey` scheme named
+from `SESSION_COOKIE_NAME`, and contains no account data, token or password hash. Request bodies reuse
+the validation schemas directly; response components are written alongside the DTOs and pinned by
+tests.
+
+`backend/src/openapi/openapi.test.ts` asserts the document builds, covers exactly the expected
+operations (currently 23), and leaks no secret. When you add an endpoint, register its path under
+`backend/src/openapi/paths/` and add it to the expected-operation list in that test.
+
 ## Base path
 
 All endpoints live under `/api`.
@@ -46,7 +64,11 @@ Every error uses the same shape:
 Implemented codes: `NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`, `UNAUTHENTICATED`,
 `INVALID_CREDENTIALS`, `RATE_LIMITED`, `FORBIDDEN`, `WORKSPACE_NOT_FOUND`, `SLUG_TAKEN`,
 `USER_NOT_FOUND`, `MEMBER_NOT_FOUND`, `ALREADY_MEMBER`, `LAST_OWNER`, `PROJECT_NOT_FOUND`,
-`PROJECT_ARCHIVED`, `TASK_NOT_FOUND`, `ASSIGNEE_NOT_MEMBER`.
+`PROJECT_ARCHIVED`, `TASK_NOT_FOUND`, `ASSIGNEE_NOT_MEMBER`, `PAYLOAD_TOO_LARGE`.
+
+`PAYLOAD_TOO_LARGE` is a **413**, returned when `express.json({ limit: '100kb' })` rejects the body,
+and a malformed JSON body is a **400** `INVALID_REQUEST`; neither becomes a 500. Every `/api`
+response, including errors, also carries `Cache-Control: no-store`.
 
 ## Authentication
 
@@ -438,4 +460,5 @@ the task is `404 TASK_NOT_FOUND` and never appears in a list. Deleting it again 
 - Enforce authentication and authorization on the server for protected resources.
 - Paginate lists that may grow, with a stable sort order and documented parameters.
 - Test success, validation failure, not-found, unauthenticated, and forbidden cases.
-- Document stable endpoints with OpenAPI once the API shape settles.
+- Register the path in `backend/src/openapi/paths/` and add it to the expected-operation list in
+  `backend/src/openapi/openapi.test.ts`; update any response component the handler changes.
