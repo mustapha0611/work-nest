@@ -5,6 +5,7 @@ import { healthRouter } from '../modules/health/health.routes.js';
 import { createProjectsRouter } from '../modules/projects/projects.routes.js';
 import { createTasksRouter } from '../modules/tasks/tasks.routes.js';
 import { createWorkspacesRouter } from '../modules/workspaces/workspaces.routes.js';
+import { createDocsRouter } from '../openapi/docs-router.js';
 
 /**
  * Everything mounted here is served under `/api`.
@@ -15,6 +16,10 @@ import { createWorkspacesRouter } from '../modules/workspaces/workspaces.routes.
  */
 export function createApiRouter(env: Env): Router {
   const router = Router();
+
+  // The contract and its development UI. They own `/openapi.json` and `/docs`,
+  // so they cannot collide with a module route.
+  router.use(createDocsRouter(env));
 
   router.use('/health', healthRouter);
   router.use('/auth', createAuthRouter(env));
