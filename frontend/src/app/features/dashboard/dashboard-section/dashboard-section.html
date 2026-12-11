@@ -1,0 +1,88 @@
+<section class="dashboard" aria-labelledby="dashboard-heading">
+  <div class="dashboard__header">
+    <h2 id="dashboard-heading">Overview</h2>
+  </div>
+
+  @if (loading()) {
+    <p class="state" role="status" aria-live="polite">Loading dashboard…</p>
+  } @else if (errorMessage(); as message) {
+    <div class="state state--error" role="alert">
+      <p>{{ message }}</p>
+      <button wn-button type="button" variant="secondary" (click)="retry()">Try again</button>
+    </div>
+  } @else if (dashboard(); as data) {
+    <div class="stat-groups">
+      <section class="stat-group" aria-labelledby="dashboard-projects">
+        <h3 id="dashboard-projects">Projects</h3>
+
+        <ul class="stats">
+          <li class="stat">
+            <span class="stat__value">{{ data.projectCounts.active }}</span>
+            <span class="stat__label">Active projects</span>
+          </li>
+          <li class="stat">
+            <span class="stat__value">{{ data.projectCounts.archived }}</span>
+            <span class="stat__label">Archived projects</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="stat-group" aria-labelledby="dashboard-tasks">
+        <h3 id="dashboard-tasks">Tasks</h3>
+
+        <ul class="stats stats--tasks">
+          <li class="stat">
+            <span class="stat__value">{{ data.taskCounts.todo }}</span>
+            <span class="stat__label">To do</span>
+          </li>
+          <li class="stat">
+            <span class="stat__value">{{ data.taskCounts.inProgress }}</span>
+            <span class="stat__label">In progress</span>
+          </li>
+          <li class="stat">
+            <span class="stat__value">{{ data.taskCounts.done }}</span>
+            <span class="stat__label">Done</span>
+          </li>
+          <li class="stat stat--danger">
+            <span class="stat__value">{{ data.taskCounts.overdue }}</span>
+            <span class="stat__label">Overdue</span>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="recent" aria-labelledby="dashboard-recent">
+      <h3 id="dashboard-recent">Recent tasks</h3>
+
+      @if (data.recentTasks.length === 0) {
+        <p class="state">No tasks in active projects yet.</p>
+      } @else {
+        <ul class="recent__list">
+          @for (task of data.recentTasks; track task.id) {
+            <li class="recent-task">
+              <div class="recent-task__main">
+                <a class="recent-task__title" [routerLink]="projectLink(task)">{{ task.title }}</a>
+
+                <span wn-badge [tone]="statusTone(task.status)">{{
+                  statusLabel(task.status)
+                }}</span>
+
+                @if (isOverdue(task)) {
+                  <span wn-badge tone="danger">Overdue</span>
+                }
+              </div>
+
+              <p class="recent-task__meta">
+                {{ task.projectName }} · {{ priorityLabel(task.priority) }} priority
+                @if (task.dueDate) {
+                  · Due {{ dueLabel(task.dueDate) }}
+                }
+                · {{ task.assignee ? task.assignee.displayName : 'Unassigned' }}
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</section>

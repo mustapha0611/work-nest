@@ -29,6 +29,8 @@
       <p class="workspace__slug">{{ currentWorkspace.slug }}</p>
     </header>
 
+    <wn-dashboard-section [workspaceId]="currentWorkspace.id" />
+
     <section class="members" aria-labelledby="members-heading">
       <div class="members__header">
         <h2 id="members-heading">Members</h2>
