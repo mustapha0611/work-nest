@@ -3,7 +3,7 @@
     <h2 id="tasks-heading">Tasks</h2>
 
     @if (!loading() && !errorMessage()) {
-      <span class="tasks__count">
+      <span class="tasks__count" role="status" aria-atomic="true">
         {{ tasks().length }}{{ nextCursor() ? '+' : '' }}
         {{ tasks().length === 1 && !nextCursor() ? 'task' : 'tasks' }}
       </span>
@@ -111,7 +111,7 @@
     }
 
     @if (tasks().length === 0) {
-      <p class="state">{{ emptyMessage() }}</p>
+      <p class="state" role="status">{{ emptyMessage() }}</p>
     } @else {
       <ul class="tasks__list">
         @for (task of tasks(); track task.id) {
@@ -168,7 +168,7 @@
             @if (canDelete()) {
               <div class="task__actions">
                 @if (confirmingDeleteId() === task.id) {
-                  <span class="task__confirm">Delete this task?</span>
+                  <span class="task__confirm" role="status">Delete this task?</span>
 
                   <button
                     wn-button

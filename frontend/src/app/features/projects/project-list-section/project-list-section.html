@@ -59,7 +59,7 @@
     }
 
     @if (projects().length === 0) {
-      <p class="state">{{ emptyMessage() }}</p>
+      <p class="state" role="status">{{ emptyMessage() }}</p>
     } @else {
       <ul class="projects__list">
         @for (project of projects(); track project.id) {
@@ -85,7 +85,7 @@
             @if (canManage()) {
               <div class="project__actions">
                 @if (confirmingId() === project.id) {
-                  <span class="project__confirm">
+                  <span class="project__confirm" role="status">
                     {{
                       project.status === 'ACTIVE'
                         ? 'Archive this project? It moves out of the active list.'

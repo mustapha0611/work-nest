@@ -113,6 +113,9 @@ describe('TaskListSection', () => {
     expect(text(fixture)).toContain('Sam');
     expect(text(fixture)).toContain('24 Dec 2026');
     expect(text(fixture)).toContain('1 task');
+    expect(
+      (fixture.nativeElement.querySelector('.tasks__count') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
     expect(getMembers).toHaveBeenCalledWith('ws-1');
   });
 
@@ -128,6 +131,9 @@ describe('TaskListSection', () => {
     const fixture = createSection();
 
     expect(text(fixture)).toContain('No tasks yet. Create the first one.');
+    expect(
+      (fixture.nativeElement.querySelector('.state') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
 
     const status = select(fixture, 'task-filter-status');
     status.value = 'DONE';
@@ -153,6 +159,9 @@ describe('TaskListSection', () => {
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Delete this task?');
+    expect(
+      (fixture.nativeElement.querySelector('.task__confirm') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
 
     button(fixture, 'Confirm delete')?.click();
     fixture.detectChanges();

@@ -142,8 +142,10 @@ describe('WorkspaceListPage', () => {
     listResult = of([]);
 
     const fixture = createPage();
+    const empty = fixture.nativeElement.querySelector('.state') as HTMLElement;
 
     expect(text(fixture)).toContain('No workspaces yet. Create your first one.');
+    expect(empty.getAttribute('role')).toBe('status');
     expect(list).toHaveBeenCalledTimes(1);
   });
 

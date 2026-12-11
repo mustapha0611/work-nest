@@ -55,7 +55,7 @@
       <h3 id="dashboard-recent">Recent tasks</h3>
 
       @if (data.recentTasks.length === 0) {
-        <p class="state">No tasks in active projects yet.</p>
+        <p class="state" role="status">No tasks in active projects yet.</p>
       } @else {
         <ul class="recent__list">
           @for (task of data.recentTasks; track task.id) {

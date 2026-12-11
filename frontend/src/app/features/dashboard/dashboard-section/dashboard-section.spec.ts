@@ -149,6 +149,9 @@ describe('DashboardSection', () => {
     const fixture = createSection();
 
     expect(text(fixture)).toContain('No tasks in active projects yet.');
+    expect(
+      (fixture.nativeElement.querySelector('.recent .state') as HTMLElement).getAttribute('role'),
+    ).toBe('status');
     expect(fixture.nativeElement.querySelectorAll('.stat').length).toBe(6);
     expect(recentTasks(fixture)).toHaveLength(0);
   });
