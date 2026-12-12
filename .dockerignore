@@ -1,0 +1,28 @@
+# Docker build context exclusions.
+#
+# Secrets and local state must never enter an image. The example files stay
+# available for documentation, but a real `.env` is excluded by the patterns
+# below even if someone removes it from .gitignore.
+
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+
+# Generated locally by `prisma generate`; the image regenerates it.
+backend/src/generated
+
+docs

@@ -5,6 +5,36 @@ const DEVELOPMENT_DATABASE_URL =
   'postgresql://worknest:worknest_dev_only@localhost:5432/worknest?schema=public';
 
 /**
+ * Trusted reverse-proxy setting.
+ *
+ * Express accepts `true` here, which trusts every hop and lets any caller claim
+ * any address through `X-Forwarded-For`. That would defeat the sign-in limiter
+ * and make logs lie. Only a hop count is accepted: `1` means "the last proxy is
+ * trusted, use the address it appended". Multiple hops can be expressed as
+ * `2`-`10`; a subnet-based configuration is a deliberate future change.
+ */
+const trustProxySchema = z
+  .string()
+  .trim()
+  .default('')
+  .transform((value, ctx) => {
+    if (value === '') {
+      return false;
+    }
+
+    if (!/^([1-9]|10)$/.test(value)) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'TRUST_PROXY must be a hop count between 1 and 10, or empty. `true` is not allowed.',
+      });
+      return z.NEVER;
+    }
+
+    return Number(value);
+  });
+
+/**
  * Environment contract for the API process.
  *
  * Every variable has a development-safe default so the API can start directly
@@ -19,6 +49,11 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     APP_ORIGIN: z.url().default('http://localhost:4200'),
+    /**
+     * How many reverse proxies in front of the API are trusted. Empty in
+     * development, `1` when nginx is the single edge, as in compose.prod.yaml.
+     */
+    TRUST_PROXY: trustProxySchema,
     /** Name of the cookie carrying the session token. */
     SESSION_COOKIE_NAME: z.string().min(1).default('wn_session'),
     /** Absolute session lifetime. The database row is the only clock trusted. */

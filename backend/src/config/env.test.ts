@@ -37,6 +37,25 @@ describe('loadEnv', () => {
     );
   });
 
+  it('does not trust a proxy by default', () => {
+    expect(loadEnv({}).TRUST_PROXY).toBe(false);
+  });
+
+  it('accepts a trusted proxy hop count', () => {
+    expect(loadEnv({ TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(loadEnv({ TRUST_PROXY: '10' }).TRUST_PROXY).toBe(10);
+  });
+
+  it('rejects trusting every proxy', () => {
+    expect(() => loadEnv({ TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
+  });
+
+  it('rejects a hop count outside 1 to 10', () => {
+    expect(() => loadEnv({ TRUST_PROXY: '0' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadEnv({ TRUST_PROXY: '11' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadEnv({ TRUST_PROXY: 'edge' })).toThrow(/TRUST_PROXY/);
+  });
+
   it('rejects a database URL that is not a URL', () => {
     expect(() => loadEnv({ DATABASE_URL: 'worknest' })).toThrow(/DATABASE_URL/);
   });
