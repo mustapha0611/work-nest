@@ -11,7 +11,7 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 | Phase | Status    | Cycles | Last agent   | Notes                                                         |
 | ----- | --------- | ------ | ------------ | ------------------------------------------------------------- |
 | 1     | validated | 0/3    | orchestrator | Playwright foundation, isolated E2E database and a smoke test |
-| 2     | pending   | 0/3    | —            | Browser journeys for auth, data and authorization             |
+| 2     | validated | 0/3    | orchestrator | Browser journeys for auth, data and authorization             |
 | 3     | pending   | 0/3    | —            | GitHub Actions pipeline                                       |
 | 4     | pending   | 0/3    | —            | ADR, testing docs, learning note, QA and final validation     |
 
@@ -99,13 +99,82 @@ user sign-off before Phase 2.
 
 ### Phase 2: Browser journeys
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-12 15:44
 
 #### Implementation
 
-- Pending.
+- `e2e/support/fixtures.ts`: seeded credentials, storage-state paths, a `uniqueName` helper and typed
+  API helpers for workspaces, members, projects and tasks. Every test creates the data it needs.
+- `e2e/support/auth.setup.ts`: a setup project signs in once per role through `POST /api/auth/login`
+  and saves `e2e/.auth/demo.json` and `e2e/.auth/teammate.json`. This keeps the per-account sign-in
+  limiter (five attempts per 15 minutes) well below its window.
+- `playwright.config.ts`: a `setup` project and a `chromium` project that depends on it. Both web
+  servers now bind and are addressed as `127.0.0.1`; `reuseExistingServer` is `false`, so an earlier
+  API process cannot keep stale limiter counters.
+- `e2e/auth.spec.ts`: redirect, invalid credentials, successful sign-in, reload persistence and
+  sign-out revocation.
+- `e2e/workspaces.spec.ts`: create a workspace through the form and open it (owner badge, empty
+  overview), then list an API-created workspace and survive a reload.
+- `e2e/projects.spec.ts`: create and open a project, reject a one-character name, archive and restore
+  through the active/archived filter.
+- `e2e/tasks.spec.ts`: create a task with priority, change status and filter by it, soft-delete and
+  prove the API no longer lists or returns it.
+- `e2e/authorization.spec.ts`: a `MEMBER` sees no admin forms and receives `403 FORBIDDEN` from the
+  API; a non-member receives `404 WORKSPACE_NOT_FOUND` for another workspace.
+- `e2e/keyboard.spec.ts`: Tab order, a computed visible focus ring and sign-in with Enter.
+- `.gitignore` and `.prettierignore` exclude generated `e2e/.auth/` state.
+- No application source, schema, migration or assertion in an existing test was changed. The Phase 1
+  smoke spec is unchanged.
+
+#### Validation
+
+| Step                   | Result | Evidence                                                              |
+| ---------------------- | ------ | --------------------------------------------------------------------- |
+| `npm run typecheck`    | PASS   | exit 0; backend, frontend and E2E TypeScript clean                    |
+| `npm run lint`         | PASS   | exit 0; backend ESLint and frontend lint clean                        |
+| `npm test`             | PASS   | exit 0; backend 8 files / 79 tests, frontend 20 files / 170 tests     |
+| `npm run build`        | PASS   | exit 0; backend and Angular production build                          |
+| `npm run format:check` | PASS   | exit 0; all matched files use Prettier                                |
+| `npm run test:db`      | PASS   | exit 0; 6 files / 143 tests                                           |
+| `npm run e2e` (run 1)  | PASS   | exit 0; 18 tests in 1.2 min including server startup                  |
+| `npm run e2e` (run 2)  | PASS   | exit 0; 18 tests in 30.0 s                                            |
+| `npm run e2e` (run 3)  | PASS   | exit 0; 18 tests in 30.0 s after setting `reuseExistingServer: false` |
+
+The 18 tests are the setup project plus 17 Chromium journeys across seven spec files.
+
+#### Review
+
+| Category                 | Result  | Evidence                                                                                                                      |
+| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Correctness              | PASS    | Three consecutive runs pass on a freshly reset database; setup saves a separate state per role; each test uses unique names.  |
+| Security & authorization | PASS    | `MEMBER` gets no admin form and `403 FORBIDDEN`; a non-member gets `404 WORKSPACE_NOT_FOUND`; the browser never sees a token. |
+| API contract             | PASS    | Tests assert the documented `201`/`200`/`204`, the `{ data: ... }` envelope and the `{ error: { code } }` shape.              |
+| Tests                    | PASS    | Success, validation, refusal and boundary paths are covered; `retries: 0`; no existing assertion changed.                     |
+| Design system            | PASS    | Keyboard journey asserts a visible focus ring on the submit button; role-based locators are used.                             |
+| Cross-feature impact     | PASS    | Only E2E config, specs, scripts and ignore files changed; unit, DB and build gates remain green.                              |
+| Maintainability          | PASS    | Shared helpers centralize selectors/data; specs read as behavior; storage state avoids repeated logins.                       |
+| Docs / ADR               | CONCERN | ADR 0012, `docs/testing.md`, learning note 14 and the M12 QA guide are Phase 4 work.                                          |
+
+#### SKIPs and concerns
+
+- **SKIP — Firefox and WebKit.** Not installed or run. Chromium covers the seams; another engine needs
+  a demonstrated defect or a cross-browser requirement.
+- **SKIP — production `Secure` cookie over HTTPS.** Not run; E2E runs `NODE_ENV=test` over HTTP.
+- **SKIP — automated accessibility scan (axe) and visual regression.** Out of scope; the keyboard
+  journey checks focus behavior manually, not an audit engine.
+- **SKIP — GitHub Actions.** No workflow exists yet (Phase 3), so no run was observed.
+- **CONCERN — one transient infrastructure failure.** A run after the first journeys landed failed
+  several tests with `ECONNREFUSED ::1:4300` after nine passes; the dev server had become
+  unreachable. The harness now binds and addresses `127.0.0.1` explicitly and starts fresh servers
+  every run. Three subsequent runs passed with no retries.
+- **CONCERN — sign-in budget.** One run makes four successful demo sign-ins (setup, smoke, auth,
+  keyboard), below the per-account limit of five. Any new test that signs in as the demo account must
+  offset another, or the limiter must become test-aware.
+- **CONCERN — Windows focus quirk.** Headless Chromium delivers the first Tabs to browser chrome. The
+  keyboard spec clicks the empty brand panel to move focus into the document, then completes the form
+  entirely by keyboard; the comment records why.
 
 ### Phase 3: CI pipeline
 
@@ -141,3 +210,12 @@ user sign-off before Phase 2.
 | 2026-12-12 | 1     | `npm run e2e`          | PASS    | exit 0; 3 Chromium tests in 15.9 s         |
 | 2026-12-12 | 1     | Database-name guard    | PASS    | dev database URL refused with exit 1       |
 | 2026-12-12 | 1     | GitHub Actions run     | NOT RUN | Workflow is Phase 3; no run attempted      |
+| 2026-12-12 | 2     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
+| 2026-12-12 | 2     | `npm run lint`         | PASS    | exit 0                                     |
+| 2026-12-12 | 2     | `npm test`             | PASS    | exit 0; backend 79/8, frontend 170/20      |
+| 2026-12-12 | 2     | `npm run build`        | PASS    | exit 0                                     |
+| 2026-12-12 | 2     | `npm run format:check` | PASS    | exit 0                                     |
+| 2026-12-12 | 2     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
+| 2026-12-12 | 2     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests                           |
+| 2026-12-12 | 2     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests; stability check          |
+| 2026-12-12 | 2     | `npm run e2e` (3)      | PASS    | exit 0; 18 tests; fresh-server check       |

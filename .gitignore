@@ -30,6 +30,7 @@ pnpm-debug.log*
 playwright-report/
 test-results/
 blob-report/
+e2e/.auth/
 
 # Editor and OS files
 .vscode/*

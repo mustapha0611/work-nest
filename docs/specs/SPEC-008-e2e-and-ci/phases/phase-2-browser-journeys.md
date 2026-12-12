@@ -1,6 +1,6 @@
 # Phase 2: Browser journeys
 
-**Status:** pending
+**Status:** validated
 **Depends on:** Phase 1
 
 ## Goal
@@ -41,12 +41,12 @@ a keyboard-only sign-in.
 
 ## Acceptance criteria
 
-- [ ] All six journey files run against the isolated E2E database.
-- [ ] A `MEMBER` gets a visible refusal in the UI and a `403` from the API.
-- [ ] Cross-workspace access returns `404` or `403`, never data.
-- [ ] Sign-out revokes the session: the protected route redirects to `/login`.
-- [ ] The keyboard path completes without a mouse.
-- [ ] `npm run e2e` is green on a clean database.
+- [x] All six journey files run against the isolated E2E database.
+- [x] A `MEMBER` gets a visible refusal in the UI and a `403` from the API.
+- [x] Cross-workspace access returns `404` or `403`, never data.
+- [x] Sign-out revokes the session: the protected route redirects to `/login`.
+- [x] The keyboard path completes without a mouse.
+- [x] `npm run e2e` is green on a clean database.
 
 ## Validation
 

@@ -25,8 +25,15 @@ export default defineConfig({
   },
   projects: [
     {
+      // Saves one authenticated state per role before any journey runs.
+      name: 'setup',
+      testMatch: /auth\.setup\.ts$/,
+    },
+    {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup'],
+      testIgnore: /auth\.setup\.ts$/,
     },
   ],
   webServer: [
@@ -35,13 +42,16 @@ export default defineConfig({
       // back to the development database or port.
       command: 'npm run dev:e2e -w backend',
       url: `${E2E_API_URL}/api/health`,
-      reuseExistingServer: !process.env.CI,
+      // Always start fresh. Reusing a stale API process would keep the
+      // in-memory sign-in limiter counters from an earlier run.
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {
       command: 'npm run e2e -w frontend',
       url: E2E_WEB_URL,
-      reuseExistingServer: !process.env.CI,
+      // 4300 is reserved for E2E; a server already there is ambiguous.
+      reuseExistingServer: false,
       timeout: 180_000,
     },
   ],
