@@ -7,6 +7,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
+    "dev:e2e": "tsx scripts/e2e-server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file=.env dist/server.js",
     "typecheck": "tsc --noEmit",
@@ -17,6 +18,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "test:db": "vitest run --config vitest.config.db.ts",
+    "e2e:db": "tsx scripts/e2e-db.ts",
     "db:seed": "prisma db seed",
     "perf:seed": "tsx --env-file=.env scripts/perf-seed.ts",
     "perf:load": "node scripts/load-test.mjs"
