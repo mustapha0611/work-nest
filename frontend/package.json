@@ -5,7 +5,7 @@
   "scripts": {
     "ng": "ng",
     "dev": "ng serve",
-    "e2e": "ng serve --port 4300 --proxy-config proxy.e2e.conf.json",
+    "e2e": "ng serve --host 127.0.0.1 --port 4300 --proxy-config proxy.e2e.conf.json",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",

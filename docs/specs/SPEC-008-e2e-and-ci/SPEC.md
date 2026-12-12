@@ -65,7 +65,7 @@ That leaves three risks:
 | Phase | Goal                                                                               | Files                                                                                                          | Status    |
 | ----- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------- |
 | 1     | E2E foundation: isolated database, server orchestration, smoke journey             | `playwright.config.ts`, `e2e/`, `backend/scripts/e2e-db.ts`, `frontend/proxy.e2e.conf.json`, workspace scripts | validated |
-| 2     | Browser journeys for auth, workspaces, projects, tasks, authorization and keyboard | `e2e/*.spec.ts`, `e2e/support/`, role storage states                                                           | pending   |
+| 2     | Browser journeys for auth, workspaces, projects, tasks, authorization and keyboard | `e2e/*.spec.ts`, `e2e/support/`, role storage states                                                           | validated |
 | 3     | GitHub Actions pipeline with PostgreSQL, artifacts and local parity                | `.github/workflows/ci.yml`                                                                                     | pending   |
 | 4     | Documentation, ADR, learning note, QA guide and final validation                   | `docs/decisions/0012-*`, `docs/testing.md`, `docs/learning/14-*`, `docs/qa/M12-*`, README and architecture     | pending   |
 

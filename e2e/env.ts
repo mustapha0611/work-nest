@@ -7,8 +7,12 @@
  */
 export const E2E_API_PORT = '3100';
 export const E2E_WEB_PORT = '4300';
-export const E2E_API_URL = `http://localhost:${E2E_API_PORT}`;
-export const E2E_WEB_URL = `http://localhost:${E2E_WEB_PORT}`;
+
+// Bind and address the loopback address explicitly. `localhost` resolves to
+// both `::1` and `127.0.0.1`; a dev server listening on only one of them makes
+// a request fail intermittently with ECONNREFUSED.
+export const E2E_API_URL = `http://127.0.0.1:${E2E_API_PORT}`;
+export const E2E_WEB_URL = `http://127.0.0.1:${E2E_WEB_PORT}`;
 
 export const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL ??
