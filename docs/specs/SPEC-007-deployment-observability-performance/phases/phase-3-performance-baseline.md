@@ -1,6 +1,6 @@
 # Phase 3: Performance baseline
 
-**Status:** pending
+**Status:** validated
 **Depends on:** Phase 1 (topology), Phase 2 (request ids help correlate slow requests)
 
 ## Goal
@@ -54,13 +54,13 @@ numbers instead of intuition. The milestone records p50/p95/p99 latency, request
 
 ## Acceptance criteria
 
-- [ ] The seed can run twice without duplicating its workspace or tasks.
-- [ ] The seed refuses `NODE_ENV=production` with a clear message.
-- [ ] The load script runs against the development API and prints all four endpoints.
-- [ ] Results are recorded in `docs/performance.md` with date, machine, dataset and command.
-- [ ] `EXPLAIN` output is recorded verbatim (trimmed to the relevant lines).
-- [ ] The index decision is explicit: added with justification or not added with evidence.
-- [ ] A failed request makes the load script exit non-zero.
+- [x] The seed can run twice without duplicating its workspace or tasks.
+- [x] The seed refuses `NODE_ENV=production` with a clear message.
+- [x] The load script runs against the development API and prints all four endpoints.
+- [x] Results are recorded in `docs/performance.md` with date, machine, dataset and command.
+- [x] `EXPLAIN` output is recorded verbatim (trimmed to the relevant lines).
+- [x] The index decision is explicit: added with justification or not added with evidence.
+- [x] A failed request makes the load script exit non-zero.
 
 ## Validation
 

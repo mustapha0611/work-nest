@@ -21,6 +21,7 @@
   },
   "include": [
     "src/**/*.ts",
+    "scripts/**/*.ts",
     "vitest.config.ts",
     "vitest.config.db.ts",
     "prisma.config.ts",
