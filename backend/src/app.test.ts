@@ -19,11 +19,12 @@ interface ErrorBody {
   };
 }
 
-function buildApp() {
+function buildApp(overrides: NodeJS.ProcessEnv = {}) {
   const env = loadEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'error',
     APP_ORIGIN: 'http://localhost:4200',
+    ...overrides,
   });
 
   return createApp({ env, logger: createLogger(env.LOG_LEVEL) });
@@ -113,5 +114,15 @@ describe('CORS', () => {
       .set('Origin', 'http://evil.example');
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
+describe('trusted proxy', () => {
+  it('trusts no proxy by default', () => {
+    expect(buildApp().get('trust proxy')).toBe(false);
+  });
+
+  it('applies the configured hop count', () => {
+    expect(buildApp({ TRUST_PROXY: '1' }).get('trust proxy')).toBe(1);
   });
 });

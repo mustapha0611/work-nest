@@ -22,6 +22,10 @@ export function createApp({ env, logger }: AppDependencies): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // Must be set before anything reads `req.ip` (the login limiter does). A hop
+  // count is deliberate: `true` would trust a client-supplied header as well as
+  // the proxy's, which is how address spoofing starts.
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
 
   // Every API response depends on who is asking, and some carry a session
