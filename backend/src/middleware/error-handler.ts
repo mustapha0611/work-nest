@@ -76,9 +76,13 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
+    const [path = req.path] = req.originalUrl.split('?');
+
     logger.error('Unhandled request error', {
+      ...(req.requestId === undefined ? {} : { requestId: req.requestId }),
+      ...(req.user === undefined ? {} : { userId: req.user.id }),
       method: req.method,
-      path: req.originalUrl,
+      path,
       error: error instanceof Error ? error.message : String(error),
     });
 

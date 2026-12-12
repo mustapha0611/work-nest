@@ -13,6 +13,56 @@ export interface Logger {
 
 type LogSink = Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
 
+const SENSITIVE_KEY = /password|token|cookie|authorization|secret|email/i;
+const REDACTED = '[REDACTED]';
+const MAX_REDACTION_DEPTH = 6;
+
+/**
+ * Copies metadata, replacing values whose key looks sensitive.
+ *
+ * This is a safety net, not permission to log secrets: the request logger never
+ * passes a body, cookie or email in the first place. It exists so one careless
+ * `logger.info('...', { password })` in a future feature cannot put a credential
+ * into a log file. The caller's object is not mutated.
+ */
+function redact(value: unknown, depth: number): unknown {
+  if (depth > MAX_REDACTION_DEPTH) {
+    return '[TRUNCATED]';
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => redact(item, depth + 1));
+  }
+
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (Buffer.isBuffer(value)) {
+    return '[BUFFER]';
+  }
+
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message };
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    const result: Record<string, unknown> = {};
+
+    for (const [key, child] of Object.entries(value)) {
+      result[key] = SENSITIVE_KEY.test(key) ? REDACTED : redact(child, depth + 1);
+    }
+
+    return result;
+  }
+
+  return value;
+}
+
+export function redactLogMeta(meta: LogMeta): LogMeta {
+  return redact(meta, 0) as LogMeta;
+}
+
 const SEVERITY: Record<LogLevel, number> = {
   debug: 10,
   info: 20,
@@ -39,7 +89,7 @@ export function createLogger(level: LogLevel, sink: LogSink = console): Logger {
       level: entryLevel,
       time: new Date().toISOString(),
       message,
-      ...meta,
+      ...redactLogMeta(meta ?? {}),
     });
 
     sink[entryLevel](line);
