@@ -8,15 +8,15 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 
 ## Summary
 
-| Phase | Status      | Cycles | Last agent   | Notes                                                    |
-| ----- | ----------- | ------ | ------------ | -------------------------------------------------------- |
-| 1     | validated   | 0/3    | orchestrator | Topology, images, migrations and trusted-proxy config    |
-| 2     | validated   | 0/3    | orchestrator | Request ids, request logging and redaction               |
-| 3     | validated   | 0/3    | orchestrator | Performance dataset, load baseline and query plans       |
-| 4     | validated   | 0/3    | orchestrator | Image audit and remaining security follow-ups            |
-| 5     | in_progress | 0/3    | orchestrator | ADRs, docs, learning note 13, QA guide, final validation |
+| Phase | Status    | Cycles | Last agent   | Notes                                                    |
+| ----- | --------- | ------ | ------------ | -------------------------------------------------------- |
+| 1     | validated | 0/3    | orchestrator | Topology, images, migrations and trusted-proxy config    |
+| 2     | validated | 0/3    | orchestrator | Request ids, request logging and redaction               |
+| 3     | validated | 0/3    | orchestrator | Performance dataset, load baseline and query plans       |
+| 4     | validated | 0/3    | orchestrator | Image audit and remaining security follow-ups            |
+| 5     | validated | 0/3    | orchestrator | ADRs, docs, learning note 13, QA guide, final validation |
 
-Overall: **in_progress** (2026-12-11).
+Overall: **validated** (2026-12-12).
 
 ## Phase details
 
@@ -257,36 +257,66 @@ Full recorded output and plans are in `docs/performance.md`.
 
 ### Phase 5: Docs and QA
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 #### Implementation
 
-- Pending.
+- Added ADR 0010 (one-origin topology and one-shot migrations) and ADR 0011 (request correlation and
+  one-line logging), both with alternatives and consequences.
+- Added `docs/observability.md`: log sources, the request line and its fields, the correlation flow,
+  handling a user report, what is never logged, answerable/unanswerable incidents, and adoption
+  triggers.
+- Added learning note 13 and its exercises: same-origin cookies, build versus runtime dependencies,
+  request ids as join keys, why a baseline needs a fixed dataset, and where the design would change.
+- Added `docs/qa/M11-deployment-observability.md` from the QA template. Cases M11-001 … M11-019 are
+  PASS with commands; M11-020 … M11-023 are `NOT RUN` with a named reason.
+- Updated `docs/architecture.md` (status, deployment topology, observability, boundaries, project
+  structure, open decisions), `README.md` (summary, scripts, deployment quick start, docs links,
+  roadmap), ADR 0007 (M11 proxy update), and the ADR/learning/QA indexes.
+- Completed Phase 5 status, acceptance criteria, every phase file and checklist, and the validation
+  history.
 
 #### Validation
 
-| Step | Result | Evidence |
-| ---- | ------ | -------- |
-|      |        |          |
+| Step                                 | Result | Evidence                                                            |
+| ------------------------------------ | ------ | ------------------------------------------------------------------- |
+| `npm run format` then `format:check` | PASS   | Prettier reformatted five new docs; `format:check` clean afterwards |
+| `npm run typecheck`                  | PASS   | Backend and frontend                                                |
+| `npm run lint`                       | PASS   | Backend ESLint and frontend `ng lint`                               |
+| `npm test`                           | PASS   | Backend 79 tests / 8 files; frontend 170 tests / 20 files           |
+| `npm run build`                      | PASS   | Backend `tsc`; frontend initial 260.36 kB (71.11 kB transfer)       |
+| `npm run test:db -w backend`         | PASS   | 143 tests / 6 files; no pending migrations                          |
+| `docker compose … config --quiet`    | PASS   | Exit 0 with `.env.production.example`                               |
+| `docker build` API runtime target    | PASS   | `worknest-api:check` present                                        |
+| `docker build` web image             | PASS   | `worknest-web:check` built and present                              |
+| Relative-link check                  | PASS   | 133 links across the new/changed docs; 0 missing                    |
 
 #### Review
 
-| Category                 | Result | Evidence |
-| ------------------------ | ------ | -------- |
-| Correctness              |        |          |
-| Security & authorization |        |          |
-| API contract             |        |          |
-| Tests                    |        |          |
-| Design system            |        |          |
-| Cross-feature impact     |        |          |
-| Maintainability          |        |          |
-| Docs / ADR               |        |          |
+| Category                 | Result | Evidence                                                                       |
+| ------------------------ | ------ | ------------------------------------------------------------------------------ |
+| Correctness              | PASS   | Every recorded result maps to a command actually run in this session           |
+| Security & authorization | PASS   | Docs state what is never logged; no secret or credential appears               |
+| API contract             | PASS   | No schemas, routes or DTOs changed; OpenAPI behavior unchanged                 |
+| Tests                    | PASS   | Full suite and DB suite pass; no test added or weakened for docs               |
+| Design system            | N/A    | No UI or token change                                                          |
+| Cross-feature impact     | PASS   | Docs-only; indexes and ADR 0007 link the new decisions                         |
+| Maintainability          | PASS   | Every deferred control has a trigger; skipped QA cases are labelled            |
+| Docs / ADR               | PASS   | ADR 0010/0011, deployment, observability, performance, learning and QA indexed |
 
 #### SKIPs and concerns
 
-- Pending.
+- Browser sign-in on the local HTTP stack, a TLS deployment, multi-instance rate limiting and a manual
+  accessibility pass are `NOT RUN` in the QA guide, each with its reason. They are not claimed as
+  passing.
+- The performance baseline was measured in development mode on one machine; it is a comparison ruler,
+  not a production capacity figure.
+- The link check covers relative links in the new and changed documents, not every file in the
+  repository.
+- M11-020 … M11-023 remain open manual cases; a future tester needs HTTPS or a second API instance to
+  close them.
 
 ## Validation history
 
@@ -312,3 +342,12 @@ Full recorded output and plans are in `docs/performance.md`.
 | 2026-12-12 | 4     | Production image start   | PASS     | health 200, docs 404, openapi 200                    |
 | 2026-12-12 | 4     | Proxy spoofing tests     | PASS     | 19 app tests including rotating-XFF limiter case     |
 | 2026-12-12 | 4     | `npm audit --omit=dev`   | RECORDED | 3 high, build-only Prisma/effect chain               |
+| 2026-12-12 | 5     | `npm run test:db`        | PASS     | 143 tests / 6 files; no pending migrations           |
+| 2026-12-12 | 5     | Compose config           | PASS     | Exit 0 with `.env.production.example`                |
+| 2026-12-12 | 5     | Image builds             | PASS     | API runtime and web images rebuilt and present       |
+| 2026-12-12 | 5     | `npm run format:check`   | PASS     | Prettier clean after `npm run format`                |
+| 2026-12-12 | 5     | `npm run typecheck`      | PASS     | Both workspaces                                      |
+| 2026-12-12 | 5     | `npm run lint`           | PASS     | Backend and frontend                                 |
+| 2026-12-12 | 5     | `npm test`               | PASS     | Backend 79, frontend 170                             |
+| 2026-12-12 | 5     | `npm run build`          | PASS     | Backend tsc; frontend 260.36 kB initial              |
+| 2026-12-12 | 5     | Relative-link check      | PASS     | 133 links checked, 0 missing                         |

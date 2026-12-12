@@ -1,6 +1,6 @@
 # Phase 5: Docs, ADRs, learning note and QA
 
-**Status:** pending
+**Status:** validated
 **Depends on:** Phases 1–4
 
 ## Goal
@@ -55,12 +55,12 @@ deliberately missing. Validate the whole milestone and record the evidence.
 
 ## Acceptance criteria
 
-- [ ] All documents link to each other without dead paths.
-- [ ] Every recorded result was actually run, with date and command.
-- [ ] Unrun cases are `NOT RUN`; every SKIP names the reason.
-- [ ] ADR index and learning/QA indexes include the new entries.
-- [ ] Full validation passes and the output is recorded in `PROGRESS.md`.
-- [ ] `docs/architecture.md` and README match the implemented topology.
+- [x] All documents link to each other without dead paths.
+- [x] Every recorded result was actually run, with date and command.
+- [x] Unrun cases are `NOT RUN`; every SKIP names the reason.
+- [x] ADR index and learning/QA indexes include the new entries.
+- [x] Full validation passes and the output is recorded in `PROGRESS.md`.
+- [x] `docs/architecture.md` and README match the implemented topology.
 
 ## Validation
 

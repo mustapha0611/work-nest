@@ -55,14 +55,14 @@ behind the proxy without ever trusting every hop.
 
 ## Acceptance criteria
 
-- [ ] `docker compose --env-file .env.production.example -f compose.prod.yaml config` resolves.
-- [ ] Both images build.
-- [ ] The runtime image starts and serves `GET /api/health` when given a valid environment.
-- [ ] `node_modules/prisma`, `node_modules/@prisma/config` and `node_modules/effect` are absent from
+- [x] `docker compose --env-file .env.production.example -f compose.prod.yaml config` resolves.
+- [x] Both images build.
+- [x] The runtime image starts and serves `GET /api/health` when given a valid environment.
+- [x] `node_modules/prisma`, `node_modules/@prisma/config` and `node_modules/effect` are absent from
       the runtime stage.
-- [ ] nginx serves the SPA, proxies `/api`, and the app and API share one origin.
-- [ ] `TRUST_PROXY` tests cover the accepted hop count and the rejected bare `true`.
-- [ ] `.env.production` is ignored; `.env.production.example` is tracked.
+- [x] nginx serves the SPA, proxies `/api`, and the app and API share one origin.
+- [x] `TRUST_PROXY` tests cover the accepted hop count and the rejected bare `true`.
+- [x] `.env.production` is ignored; `.env.production.example` is tracked.
 
 ## Validation
 
