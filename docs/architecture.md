@@ -2,18 +2,19 @@
 
 ## Current status
 
-M10 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read
-one, and — depending on their role — list, add, promote, demote and remove members or leave, all
-behind a reusable membership gate. Inside a workspace, members can list and read projects, and an
-`ADMIN` or `OWNER` can create, edit, archive and restore them. Inside a project, every member can
-list, create and update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The workspace page opens
-with a dashboard of live counts and recent tasks. The Angular workspace list, its create form, the
-detail header, the dashboard, the members panel, the projects section and the project's tasks section
-are implemented, along with a project detail route. The API publishes an OpenAPI 3.1 contract generated
-from its Zod schemas, and M10 also recorded a scoped security review and an accessibility review with
-their fixes. There is no registration: members are added by the email of an existing account, and
-email invitations are deferred, so the only ways to get an account today are the development seed and
-direct database access.
+M11 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read one,
+and — depending on their role — list, add, promote, demote and remove members or leave, all behind a
+reusable membership gate. Inside a workspace, members can list and read projects, and an `ADMIN` or
+`OWNER` can create, edit, archive and restore them. Inside a project, every member can list, create and
+update tasks, and an `ADMIN` or `OWNER` can soft-delete them. The workspace page opens with a dashboard
+of live counts and recent tasks. The Angular workspace list, its create form, the detail header, the
+dashboard, the members panel, the projects section and the project's tasks section are implemented,
+along with a project detail route. The API publishes an OpenAPI 3.1 contract generated from its Zod
+schemas. M10 recorded a scoped security review and an accessibility review; M11 added a production-like
+Docker topology, request correlation and logging, and a measured performance baseline. There is no
+registration: members are added by the email of an existing account, and email invitations are
+deferred, so the only ways to get an account today are the development seed and direct database
+access.
 
 ## Authentication boundary
 
@@ -33,6 +34,10 @@ direct database access.
   reveal which accounts exist.
 - Sign-in has two in-memory rate limits: per address + email (5 per 15 minutes) and per address (20 per
   15 minutes). The store is per process; moving to multiple API instances requires a shared store.
+- `TRUST_PROXY` is a validated hop count (`1`–`10`) or empty, applied before any middleware reads
+  `req.ip`. `true` fails startup. The production topology sets `1` because nginx is the single proxy
+  and appends the peer address to `X-Forwarded-For`; a TLS terminator in front of nginx would require
+  a higher count.
 - Session lifetime is absolute (7 days by default) with no sliding renewal. The database row is the only
   clock the server trusts.
 
@@ -159,10 +164,57 @@ direct database access.
   indexes narrow the scoped reads. There is no cache or polling yet: the dashboard loads with the
   workspace page, and caching waits for measured load rather than speculation.
 
+## Deployment topology
+
+`compose.prod.yaml` describes a single-host, single-instance deployment
+([ADR 0010](decisions/0010-production-topology-and-migrations.md)):
+
+```text
+browser ──▶ web (nginx) ──▶ api (Node) ──▶ db (PostgreSQL)
+                 │
+                 └── Angular static files
+
+migrate (one-shot) ──▶ db      # runs before api starts
+```
+
+- Only `web` publishes a host port. `api` and `db` are reachable only on the Compose network.
+- nginx serves the Angular build, proxies `/api` unchanged, enables gzip, marks hashed assets
+  immutable, marks HTML `no-cache`, and applies static-file security headers. API responses keep
+  Helmet's headers; nginx does not add a second CSP or `X-Frame-Options`.
+- The one-origin shape preserves the session cookie's first-party `SameSite=Lax` assumption from
+  [ADR 0007](decisions/0007-sessions.md). TLS is expected from an edge terminator; this repository
+  ships no certificate.
+- `backend/Dockerfile` has `runtime` and `migrator` targets. The runtime image copies a pruned
+  dependency tree and does not contain the Prisma CLI; the one-shot migration service uses the
+  `migrator` target. The image audit and its evidence are in the
+  [M11 security review](reviews/security-M11.md).
+- `frontend/Dockerfile` builds Angular and copies the output into `nginx:1.29-alpine`.
+- Configuration comes from `.env.production` (ignored by Git); only `.env.production.example` is
+  tracked. The runbook is [deployment.md](deployment.md).
+
+## Observability
+
+- Every request receives an `X-Request-Id` before routing
+  ([ADR 0011](decisions/0011-request-logging-and-correlation.md)). Without proxy trust a client value
+  is ignored; behind nginx the proxy overwrites it with `$request_id`.
+- One `request.completed` JSON line per non-health request records `requestId`, method, query-free
+  path, status, duration, resolved `ip` and `userId` when authenticated. `/api/health` still gets an
+  id but is not logged, so healthchecks do not dominate the stream.
+- Unexpected 500s log the same `requestId` and `userId`. `logger.ts` recursively redacts keys that
+  look like passwords, tokens, cookies, authorization, secrets or email.
+- There are no metrics, traces, shipping, sampling or alerting. Logs stay in the container runtime.
+  What to look at, what is never logged, and the adoption triggers are in
+  [observability.md](observability.md).
+- The performance ruler is `npm run perf:seed` plus `npm run perf:load`; the recorded baseline and
+  query plans are in [performance.md](performance.md). No index was added because every measured plan
+  was sub-millisecond at 1,020 live tasks.
+
 ## Boundaries
 
 - `frontend/`: Angular application, UI behavior, and client-side state.
 - `backend/`: Express API, validation, business rules, and persistence integration.
+- `deploy/`: nginx server configuration and static-file security headers.
+- `compose.prod.yaml`, `Dockerfile`s: the production-like build and runtime topology.
 - PostgreSQL: relational data, defined by the Prisma schema and changed only through migrations.
 - Prisma: schema, migrations, and typed database access, pinned to 7.10.1 and connected through the
   `@prisma/adapter-pg` driver adapter.
@@ -177,8 +229,8 @@ backend/
   src/app.ts             createApp() builds the Express app; no port binding
   src/server.ts          Loads config, listens, handles signals and shutdown
   src/config/env.ts      Zod-validated environment contract
-  src/lib/               Logger, HttpError, Prisma client, password hashing, session tokens
-  src/middleware/        Error handler, 404 fallback, requireAuth, rate limiters
+  src/lib/               Logger, HttpError, Prisma client, password hashing, session tokens, request ids
+  src/middleware/        Error handler, 404 fallback, requireAuth, rate limiters, request logger
   src/modules/auth/      Login/logout/me, credential checks, session create/resolve/revoke
   src/modules/workspaces/ Workspace CRUD, membership management, role ranks, slug helpers and the tenancy gate
   src/modules/projects/   Workspace-scoped project CRUD, status filter, archive/restore and the project gate
@@ -188,6 +240,8 @@ backend/
   src/openapi/docs-router.ts  Serves the contract always and Swagger UI outside production
   src/routes/index.ts    createApiRouter(env) mounts module routers under /api
   src/test/db/           Integration tests that need a live PostgreSQL
+  scripts/perf-seed.ts   Development-only fixed performance dataset; refuses production
+  scripts/load-test.mjs  Dependency-free closed-loop load baseline
   prisma/seed.ts         Development-only demo and teammate accounts; refuses to run in production
 ```
 
@@ -303,11 +357,19 @@ permissions — is mapped in [orchestration.md](orchestration.md). The executabl
 - Database-backed opaque session tokens: [ADR 0007](decisions/0007-sessions.md)
 - Workspace tenancy and role hierarchy: [ADR 0008](decisions/0008-workspace-tenancy-and-roles.md)
 - OpenAPI document generated from Zod schemas: [ADR 0009](decisions/0009-openapi-generated-from-zod.md)
+- One-origin production topology and one-shot migrations:
+  [ADR 0010](decisions/0010-production-topology-and-migrations.md)
+- Request correlation and one-line structured logging:
+  [ADR 0011](decisions/0011-request-logging-and-correlation.md)
 
 ## Decisions still open
 
 - Angular styling and component strategy beyond plain CSS tokens.
 - CSRF strategy if the API is ever served cross-origin from the app (see ADR 0007).
-- Deployment target and environment strategy, including `TRUST_PROXY` and the shared rate-limit store.
-- Production image contents: exclude the Prisma CLI and `swagger-ui-express` if the build can do so
-  without breaking startup (M11).
+- A shared rate-limit store once more than one API instance runs, and a global API limiter once public
+  traffic makes abuse observable.
+- Scheduled pruning of expired session rows.
+- Log shipping, sampling and alerting; adoption triggers are listed in
+  [observability.md](observability.md).
+- Unprivileged nginx and a read-only root filesystem for the `web` container.
+- Removing `swagger-ui-express` from the production image by making its import dynamic.

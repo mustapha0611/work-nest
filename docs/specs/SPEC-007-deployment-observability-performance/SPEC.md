@@ -1,6 +1,6 @@
 # SPEC-007: Production topology, observability and performance baseline
 
-**Status:** In progress (2026-12-11)
+**Status:** Validated (2026-12-12)
 **Created:** 2026-12-11
 **Owner:** orchestrator
 
@@ -76,13 +76,13 @@ deferred shared rate-limit store and session pruning (F4, F9).
 
 ## Phases
 
-| Phase | Goal                                                             | Files                                                                                                                                                                           | Status      |
-| ----- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 1     | Production topology, images, migrations and trusted-proxy config | `backend/Dockerfile`, `frontend/Dockerfile`, `deploy/`, `compose.prod.yaml`, `.env.production.example`, `backend/src/config/env.ts`, `backend/src/app.ts`, `docs/deployment.md` | validated   |
-| 2     | Request ids, request logging and redaction                       | `backend/src/lib/request-id.ts`, `backend/src/lib/logger.ts`, `backend/src/middleware/request-logger.ts`, `backend/src/app.ts`, tests                                           | validated   |
-| 3     | Performance dataset, load baseline and measured query plans      | `backend/scripts/perf-seed.ts`, `backend/scripts/load-test.mjs`, `backend/package.json`, `docs/performance.md`                                                                  | validated   |
-| 4     | Image audit and the remaining security follow-ups                | `docs/reviews/security-M11.md`, tests, `compose.prod.yaml` verification                                                                                                         | validated   |
-| 5     | ADRs, architecture, learning note, QA guide and final validation | `docs/decisions/0010-*`, `docs/decisions/0011-*`, `docs/observability.md`, `docs/qa/M11-*`, `docs/learning/13-*`, `docs/architecture.md`, `README.md`                           | in_progress |
+| Phase | Goal                                                             | Files                                                                                                                                                                           | Status    |
+| ----- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1     | Production topology, images, migrations and trusted-proxy config | `backend/Dockerfile`, `frontend/Dockerfile`, `deploy/`, `compose.prod.yaml`, `.env.production.example`, `backend/src/config/env.ts`, `backend/src/app.ts`, `docs/deployment.md` | validated |
+| 2     | Request ids, request logging and redaction                       | `backend/src/lib/request-id.ts`, `backend/src/lib/logger.ts`, `backend/src/middleware/request-logger.ts`, `backend/src/app.ts`, tests                                           | validated |
+| 3     | Performance dataset, load baseline and measured query plans      | `backend/scripts/perf-seed.ts`, `backend/scripts/load-test.mjs`, `backend/package.json`, `docs/performance.md`                                                                  | validated |
+| 4     | Image audit and the remaining security follow-ups                | `docs/reviews/security-M11.md`, tests, `compose.prod.yaml` verification                                                                                                         | validated |
+| 5     | ADRs, architecture, learning note, QA guide and final validation | `docs/decisions/0010-*`, `docs/decisions/0011-*`, `docs/observability.md`, `docs/qa/M11-*`, `docs/learning/13-*`, `docs/architecture.md`, `README.md`                           | validated |
 
 ## Validation
 

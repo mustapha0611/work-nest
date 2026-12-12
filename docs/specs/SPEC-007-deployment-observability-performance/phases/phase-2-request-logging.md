@@ -49,13 +49,13 @@ redacted recursively, so a future caller passing a token or password into `logge
 
 ## Acceptance criteria
 
-- [ ] Every tested response has `X-Request-Id`.
-- [ ] Client-supplied ids are ignored without `TRUST_PROXY` and malformed ids are ignored with it.
-- [ ] A valid proxied id is reused and appears in the response header.
-- [ ] The finish log carries the authenticated user id for a protected route.
-- [ ] Redaction tests cover nested objects, arrays and case variants.
-- [ ] The 500 error log carries the request id.
-- [ ] No test asserts that a secret is logged.
+- [x] Every tested response has `X-Request-Id`.
+- [x] Client-supplied ids are ignored without `TRUST_PROXY` and malformed ids are ignored with it.
+- [x] A valid proxied id is reused and appears in the response header.
+- [x] The finish log carries the authenticated user id for a protected route.
+- [x] Redaction tests cover nested objects, arrays and case variants.
+- [x] The 500 error log carries the request id.
+- [x] No test asserts that a secret is logged.
 
 ## Validation
 

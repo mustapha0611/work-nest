@@ -91,6 +91,12 @@ proxy's address and every user shares one bucket; with it enabled and no trusted
 spoof `X-Forwarded-For` and mint fresh keys. The setting is coupled to deployment, so it is left out of
 M4.
 
+**M11 update.** A real proxy now exists. `TRUST_PROXY` accepts a hop count (`1` with nginx as the edge)
+or empty, never `true`; nginx appends the peer address to `X-Forwarded-For` and the API reads the last
+hop. The implementation and spoofing tests are recorded in
+[ADR 0010](0010-production-topology-and-migrations.md) and the
+[M11 security review](../reviews/security-M11.md).
+
 ## Alternatives considered
 
 - **JWT access tokens.** Verification is cheap and stateless, but revocation requires a denylist that

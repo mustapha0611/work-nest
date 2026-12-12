@@ -5,7 +5,8 @@ A learning-first, production-minded team project and task management platform.
 The repository currently contains the application skeleton, the database schema, the authentication
 flow, workspaces with membership and roles, projects, project-scoped tasks, and a workspace dashboard
 across API and Angular screens. The API publishes an OpenAPI 3.1 contract generated from its Zod
-schemas, with a development Swagger UI.
+schemas, with a development Swagger UI. M11 adds a production-like Docker topology, request
+correlation and logging, and a measured performance baseline.
 
 ## Stack
 
@@ -55,19 +56,21 @@ file. Production deployments must set the values explicitly.
 
 Run from the repository root.
 
-| Command                      | What it does                                           |
-| ---------------------------- | ------------------------------------------------------ |
-| `npm run dev`                | Runs the API on `:3000` and the Angular app on `:4200` |
-| `npm run dev:backend`        | API only                                               |
-| `npm run dev:frontend`       | Angular app only                                       |
-| `npm run build`              | Production builds for both workspaces                  |
-| `npm test`                   | API tests, then Angular unit tests                     |
-| `npm run lint`               | ESLint for both workspaces                             |
-| `npm run typecheck`          | TypeScript checks for both workspaces                  |
-| `npm run format`             | Prettier across the repository                         |
-| `npm run format:check`       | Prettier check only, as used by CI                     |
-| `npm run test:db -w backend` | Migrates `worknest_test`, then runs the DB tests       |
-| `npm run db:seed -w backend` | Creates or refreshes the two development accounts      |
+| Command                                                          | What it does                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `npm run dev`                                                    | Runs the API on `:3000` and the Angular app on `:4200` |
+| `npm run dev:backend`                                            | API only                                               |
+| `npm run dev:frontend`                                           | Angular app only                                       |
+| `npm run build`                                                  | Production builds for both workspaces                  |
+| `npm test`                                                       | API tests, then Angular unit tests                     |
+| `npm run lint`                                                   | ESLint for both workspaces                             |
+| `npm run typecheck`                                              | TypeScript checks for both workspaces                  |
+| `npm run format`                                                 | Prettier across the repository                         |
+| `npm run format:check`                                           | Prettier check only, as used by CI                     |
+| `npm run test:db -w backend`                                     | Migrates `worknest_test`, then runs the DB tests       |
+| `npm run db:seed -w backend`                                     | Creates or refreshes the two development accounts      |
+| `npm run perf:seed -w backend`                                   | Creates the fixed `perf-lab` performance dataset       |
+| `npm run perf:load -w backend -- --duration 10 --concurrency 10` | Runs the read baseline                                 |
 
 The Angular dev server proxies `/api` to `http://localhost:3000` (`frontend/proxy.conf.json`), so
 the browser only ever talks to one origin during development.
@@ -139,6 +142,34 @@ is a contract, not a secret. M10 also recorded a [security review](docs/reviews/
 [accessibility review](docs/reviews/accessibility-M10.md); browser and assistive-technology checks are
 `NOT RUN` in the [M10 QA guide](docs/qa/M10-openapi-and-reviews.md).
 
+## Production-like deployment
+
+`compose.prod.yaml` runs PostgreSQL, a one-shot migration job, the API and nginx. Only nginx publishes
+a host port, so the browser sees one origin and the session cookie stays first-party.
+
+```powershell
+Copy-Item .env.production.example .env.production   # then replace every value
+docker compose --env-file .env.production -f compose.prod.yaml build
+docker compose --env-file .env.production -f compose.prod.yaml up -d
+```
+
+`migrate` must exit 0 before `api` starts; `db`, `api` and `web` should become healthy. TLS is
+expected from an edge terminator — the stack itself serves HTTP, and production cookies are `Secure`,
+so a full browser sign-in needs HTTPS. The full runbook, backup note and rollback guidance are in
+[Deployment](docs/deployment.md).
+
+## Observability and performance
+
+- Every non-health API request logs one JSON line with `requestId`, method, query-free path, status,
+  duration, resolved IP and `userId`. The same id is returned in `X-Request-Id`. See
+  [Observability](docs/observability.md) and
+  [ADR 0011](docs/decisions/0011-request-logging-and-correlation.md).
+- `npm run perf:seed -w backend` creates a reproducible dataset; `npm run perf:load -w backend`
+  measures four read endpoints and prints p50/p95/p99 and throughput. The recorded baseline, plans and
+  the no-new-index decision are in [Performance](docs/performance.md).
+- M11 closes the deployment findings from M10 in a [security review](docs/reviews/security-M11.md);
+  the manual script is the [M11 QA guide](docs/qa/M11-deployment-observability.md).
+
 ## Project structure
 
 ```text
@@ -170,16 +201,20 @@ docs/                   Architecture, API conventions, design system, permission
 
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-conventions.md)
+- [Deployment](docs/deployment.md)
+- [Observability](docs/observability.md)
+- [Performance baseline](docs/performance.md)
 - [Design system](docs/design-system.md)
 - [QA guides](docs/qa/README.md) — manual verification scripts, one per milestone
 - [Security review (M10)](docs/reviews/security-M10.md)
+- [Security review (M11)](docs/reviews/security-M11.md)
 - [Accessibility review (M10)](docs/reviews/accessibility-M10.md)
 - [Decision records](docs/decisions/)
 - [Learning notes](docs/learning/README.md) — why the code is shaped this way, plus exercises
 
 ## Roadmap
 
-M10 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
+M11 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
 table lists what each milestone delivered.
 
 | Milestone | Scope                                                       |
@@ -195,3 +230,4 @@ table lists what each milestone delivered.
 | M8        | Search and cursor pagination for projects and tasks         |
 | M9        | Workspace dashboard with live counts and recent tasks       |
 | M10       | OpenAPI contract, security review and accessibility review  |
+| M11       | Production topology, observability and performance baseline |

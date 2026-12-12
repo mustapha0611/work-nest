@@ -36,6 +36,8 @@ They are not API documentation. For the current system shape, read
 | [11-exercises.md](11-exercises.md)                                       | Dashboard experiments: scope, timezones, `groupBy`, transactions, a11y       |
 | [12-openapi-and-reviews.md](12-openapi-and-reviews.md)                   | Schema-first contracts, OpenAPI components, security schemes, scoped reviews |
 | [12-exercises.md](12-exercises.md)                                       | Contract experiments: coverage, schema drift, review findings, keyboard QA   |
+| [13-deployment-and-observability.md](13-deployment-and-observability.md) | One-origin topology, pruned images, request ids, logging, measured baseline  |
+| [13-exercises.md](13-exercises.md)                                       | Deployment experiments: trace an id, break trust, compare images, scale data |
 
 ## Code example style
 
@@ -51,5 +53,6 @@ these rules:
 
 ## Scope
 
-M10 (OpenAPI contract and hardening reviews) as of 2026-12-11. Notes are added per milestone rather
-than written up front; anything not yet implemented is described as a gap, not as a feature.
+M11 (deployment topology, observability and performance baseline) as of 2026-12-12. Notes are added
+per milestone rather than written up front; anything not yet implemented is described as a gap, not as
+a feature.
