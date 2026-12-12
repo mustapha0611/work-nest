@@ -68,20 +68,20 @@ proven by running a browser, a proxy, or a second host is marked **NOT RUN** and
 Severity uses impact × reachability, not CVSS convenience. A finding that requires a build step the
 server never performs is not ranked like one reachable from a request.
 
-| ID  | Severity | Finding                                                         | Status        |
-| --- | -------- | --------------------------------------------------------------- | ------------- |
-| F1  | High     | Prisma CLI and `effect` are installed in the production graph   | Accepted, M11 |
-| F2  | Medium   | Production could start on development defaults                  | **Fixed**     |
-| F3  | Medium   | No trusted-proxy setting, so `req.ip` is wrong behind a proxy   | Deferred, M11 |
-| F4  | Medium   | Rate-limit counters are in memory and per process               | Deferred      |
-| F5  | Low      | Authenticated responses had no cache directive                  | **Fixed**     |
-| F6  | Low      | An oversized body surfaced as a logged 500 instead of 413       | **Fixed**     |
-| F7  | Low      | CSRF protection is SameSite=Lax plus same-origin, with no token | Accepted      |
-| F8  | Low      | Only sign-in is rate limited; reads and writes are not          | Accepted      |
-| F9  | Low      | Expired sessions are never pruned                               | Accepted      |
-| F10 | Low\*    | 8 moderate advisories in lint/build tooling                     | Deferred, M11 |
-| F11 | Info     | `/api/openapi.json` is public                                   | Accepted      |
-| F12 | Info     | Swagger UI runs without the app CSP in non-production           | Accepted      |
+| ID  | Severity | Finding                                                         | Status                           |
+| --- | -------- | --------------------------------------------------------------- | -------------------------------- |
+| F1  | High     | Prisma CLI and `effect` are installed in the production graph   | **Fixed in M11**                 |
+| F2  | Medium   | Production could start on development defaults                  | **Fixed**                        |
+| F3  | Medium   | No trusted-proxy setting, so `req.ip` is wrong behind a proxy   | **Fixed in M11**                 |
+| F4  | Medium   | Rate-limit counters are in memory and per process               | Accepted; multi-instance trigger |
+| F5  | Low      | Authenticated responses had no cache directive                  | **Fixed**                        |
+| F6  | Low      | An oversized body surfaced as a logged 500 instead of 413       | **Fixed**                        |
+| F7  | Low      | CSRF protection is SameSite=Lax plus same-origin, with no token | Accepted                         |
+| F8  | Low      | Only sign-in is rate limited; reads and writes are not          | Accepted; public-traffic trigger |
+| F9  | Low      | Expired sessions are never pruned                               | Accepted; table-size trigger     |
+| F10 | Low\*    | 8 moderate advisories in lint/build tooling                     | Deferred; tooling-bump trigger   |
+| F11 | Info     | `/api/openapi.json` is public                                   | Accepted                         |
+| F12 | Info     | Swagger UI runs without the app CSP in non-production           | Accepted                         |
 
 \* Development-only; not present in a production install.
 
@@ -120,6 +120,12 @@ fix for `effect`.
 **Trigger that makes it urgent:** any production deployment, or any code path that imports
 `@prisma/config`/`effect` at runtime.
 
+**M11 outcome — fixed.** The runtime image is built from a pruned `node_modules`
+(`npm prune --omit=dev --omit=peer --omit=optional`). A filesystem audit inside `worknest-api:check`
+confirms `prisma`, `@prisma/config`, `effect` and `typescript` are absent while `@prisma/client` is
+present. The Prisma CLI remains only in the separate one-shot `migrate` image. See
+[security-M11.md](security-M11.md) §3 and §5.
+
 ### F2 — Production could start on development defaults (fixed)
 
 **Impact.** `APP_ORIGIN` defaulted to `http://localhost:4200` and `DATABASE_URL` to the local Docker
@@ -136,7 +142,7 @@ variable and never echoes the value, because the URL contains a password. Covere
 **Residual risk.** A value that is explicit but wrong (for example a staging database) is still
 accepted. Only a deployment checklist can catch that, so the M11 runbook must include it.
 
-### F3 — No trusted-proxy setting (deferred)
+### F3 — No trusted-proxy setting (fixed in M11)
 
 **Evidence.** `backend/src/middleware/rate-limit.ts` keys on `req.ip` and documents `TRUST_PROXY`,
 but `Env` has no such variable and `app.ts` never calls `app.set('trust proxy', …)`.
@@ -152,6 +158,11 @@ imply the setting already exists; M11 replaces it.
 
 **Trigger:** any reverse proxy, load balancer, or container platform in front of the API.
 
+**M11 outcome — fixed.** `TRUST_PROXY` accepts only a hop count `1`–`10` or empty; a bare `true` fails
+startup. nginx appends the peer address to `X-Forwarded-For`, and tests prove that with one trusted
+hop `req.ip` is that appended address while a direct client's header is ignored. A spoofed header
+cannot rotate the sign-in limiter key. See [security-M11.md](security-M11.md) §4.
+
 ### F4 — In-memory rate-limit counters (deferred)
 
 **Impact.** Each process has its own counters, so N instances allow N × the configured limit. It also
@@ -161,6 +172,10 @@ resets on restart. For a single-instance deployment this is correct and cheap.
 operational dependency with its own failure mode, so it waits for the deployment shape.
 
 **Trigger:** more than one API instance, or an observed credential-stuffing pattern.
+
+**M11 outcome — still deferred.** The production topology runs one API instance, so per-process
+counters match the deployment. A shared store is required before any second instance is added; that
+trigger is recorded in [security-M11.md](security-M11.md) §6.
 
 ### F5 — Authenticated responses had no cache directive (fixed)
 
@@ -205,6 +220,9 @@ not confidentiality.
 
 **Trigger:** public deployment, or a measured latency/connection problem.
 
+**M11 outcome — still deferred.** No public traffic has been observed, and the single-instance
+topology is not exposed outside the host. See [security-M11.md](security-M11.md) §6.
+
 ### F9 — Expired sessions are never pruned (accepted)
 
 **Impact.** `findSessionUser` refuses an expired row, so it is not a valid credential. The rows
@@ -212,6 +230,10 @@ accumulate, which is a storage and index-size issue rather than an access-contro
 
 **Remediation.** A periodic `deleteMany({ expiresAt: { lte: now } })` job. Add it with the first
 scheduled-work mechanism (M11 or later); a request-time delete would add a write to every read.
+
+**M11 outcome — still deferred.** No scheduled-work mechanism exists yet, and adding a request-time
+delete would trade a storage issue for write load on every session check. Trigger: `Session` table
+size or a retention requirement. See [security-M11.md](security-M11.md) §6.
 
 ### F10 — Eight moderate advisories in development tooling (deferred)
 
@@ -230,6 +252,11 @@ The non-breaking part of the audit was applied in this milestone: `cross-spawn` 
 (clears the critical and two high Windows command-injection advisories), `css-what` 8.0.0 → 8.1.0,
 `@eslint/config-array` 0.23.5 → 0.23.7 with `minimatch` 11.0.12. `npm audit --omit=dev` went from
 1 critical + 3 high to the 3 high F1 findings above.
+
+**M11 outcome — still deferred.** `npm audit --omit=dev` was rerun and recorded in
+[security-M11.md](security-M11.md) §5; the three high findings are the build-only F1 chain, now absent
+from the runtime image. The moderate dev-tooling chain remains until a deliberate
+`typescript-eslint` bump; it never ships in the server image.
 
 ### F11 — Public OpenAPI document (accepted)
 

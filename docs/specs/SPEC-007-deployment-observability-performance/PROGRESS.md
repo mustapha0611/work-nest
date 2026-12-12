@@ -13,8 +13,8 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 | 1     | validated   | 0/3    | orchestrator | Topology, images, migrations and trusted-proxy config    |
 | 2     | validated   | 0/3    | orchestrator | Request ids, request logging and redaction               |
 | 3     | validated   | 0/3    | orchestrator | Performance dataset, load baseline and query plans       |
-| 4     | in_progress | 0/3    | orchestrator | Image audit and remaining security follow-ups            |
-| 5     | pending     | 0/3    | —            | ADRs, docs, learning note 13, QA guide, final validation |
+| 4     | validated   | 0/3    | orchestrator | Image audit and remaining security follow-ups            |
+| 5     | in_progress | 0/3    | orchestrator | ADRs, docs, learning note 13, QA guide, final validation |
 
 Overall: **in_progress** (2026-12-11).
 
@@ -203,36 +203,57 @@ Full recorded output and plans are in `docs/performance.md`.
 
 ### Phase 4: Image audit and security follow-ups
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 #### Implementation
 
-- Pending.
+- Rebuilt `worknest-api:check` from the Phase 4 commit and audited the filesystem: `prisma`,
+  `@prisma/config`, `effect` and `typescript` absent; `@prisma/client` and `swagger-ui-express`
+  present.
+- Started the rebuilt image in production mode: `/api/health` 200, `/api/docs` 404 and
+  `/api/openapi.json` 200.
+- Added proxy-address tests to `backend/src/app.test.ts`: forwarded header ignored without trust,
+  last entry used with one trusted hop, and a rotating spoofed header unable to escape the sign-in
+  limiter (five 401s then 429). The unrelated suite is now 19 tests in that file.
+- Wrote `docs/reviews/security-M11.md` with the exact audit commands/output, the proxy mechanism and
+  hop-count caveat, the dependency audit, and every deferred control with a trigger.
+- Updated `docs/reviews/security-M10.md`: F1 and F3 are fixed, F4/F8/F9/F10 carry triggers, and every
+  finding has an explicit status.
+- Reran `npm audit --omit=dev` and recorded it. No `npm audit fix --force` and no Prisma downgrade.
 
 #### Validation
 
-| Step | Result | Evidence |
-| ---- | ------ | -------- |
-|      |        |          |
+| Step                     | Result   | Evidence                                                     |
+| ------------------------ | -------- | ------------------------------------------------------------ |
+| Runtime image rebuild    | PASS     | `worknest-api:check` built from current source               |
+| Runtime dependency audit | PASS     | 6/6 expectations met; 152 top-level packages                 |
+| Production image start   | PASS     | health 200, docs 404, openapi 200                            |
+| Proxy tests              | PASS     | `src/app.test.ts`, 19 tests                                  |
+| Backend typecheck / lint | PASS     | `npm run typecheck -w backend`, `npm run lint -w backend`    |
+| `npm audit --omit=dev`   | RECORDED | 3 high vulnerabilities in the build-only Prisma/effect chain |
 
 #### Review
 
-| Category                 | Result | Evidence |
-| ------------------------ | ------ | -------- |
-| Correctness              |        |          |
-| Security & authorization |        |          |
-| API contract             |        |          |
-| Tests                    |        |          |
-| Design system            |        |          |
-| Cross-feature impact     |        |          |
-| Maintainability          |        |          |
-| Docs / ADR               |        |          |
+| Category                 | Result | Evidence                                                                           |
+| ------------------------ | ------ | ---------------------------------------------------------------------------------- |
+| Correctness              | PASS   | Tests assert resolved `req.ip` and the limiter outcome, not implementation details |
+| Security & authorization | PASS   | Spoofing path closed; runtime image lacks the vulnerable CLI chain                 |
+| API contract             | PASS   | No route, DTO or response shape changed                                            |
+| Tests                    | PASS   | 19 app tests; no test weakened                                                     |
+| Design system            | N/A    | No UI change                                                                       |
+| Cross-feature impact     | PASS   | Logging and rate limiting continue to key on the same `req.ip`                     |
+| Maintainability          | PASS   | One review document; findings mapped to evidence and triggers                      |
+| Docs / ADR               | PASS   | M10 statuses updated; M11 review linked from deployment docs                       |
 
 #### SKIPs and concerns
 
-- Pending.
+- The audit is a filesystem check, not a runtime exploit test. The Prisma CLI is absent from the
+  runtime image; the attack path is removed, not "patched".
+- A TLS terminator in front of nginx changes the correct hop count. The review states this rather than
+  pretending `1` is universal.
+- No multi-instance rate-limit behavior was exercised; F4 remains accepted with a trigger.
 
 ### Phase 5: Docs and QA
 
@@ -269,21 +290,25 @@ Full recorded output and plans are in `docs/performance.md`.
 
 ## Validation history
 
-| Date       | Phase | Step                     | Result | Notes                                                |
-| ---------- | ----- | ------------------------ | ------ | ---------------------------------------------------- |
-| 2026-12-11 | —     | —                        | —      | M11 started                                          |
-| 2026-12-12 | 1     | Backend targeted tests   | PASS   | 26 tests across env and app                          |
-| 2026-12-12 | 1     | `npm run typecheck`      | PASS   | Both workspaces                                      |
-| 2026-12-12 | 1     | `npm run lint`           | PASS   | Both workspaces                                      |
-| 2026-12-12 | 1     | `npm test`               | PASS   | Backend 59, frontend 170                             |
-| 2026-12-12 | 1     | `npm run build`          | PASS   | Backend tsc; frontend 260.36 kB                      |
-| 2026-12-12 | 1     | `npm run format:check`   | PASS   | Prettier clean                                       |
-| 2026-12-12 | 1     | Image builds             | PASS   | API and web images built                             |
-| 2026-12-12 | 1     | Full stack smoke         | PASS   | Healthy; migrations applied; docs 404                |
-| 2026-12-12 | 2     | Targeted logging tests   | PASS   | 30 tests                                             |
-| 2026-12-12 | 2     | `npm test`               | PASS   | Backend 76, frontend 170                             |
-| 2026-12-12 | 2     | Manual request-id checks | PASS   | Generated on 200/404; client id ignored              |
-| 2026-12-12 | 3     | Seed production refusal  | PASS   | `NODE_ENV=production` exited 1 with refusal message  |
-| 2026-12-12 | 3     | Seed idempotency         | PASS   | Two runs: 11 projects, 1,020 live, 44 deleted tasks  |
-| 2026-12-12 | 3     | Load baseline            | PASS   | 2,263 requests, 0 errors, 224.07 req/s, p95 96.66 ms |
-| 2026-12-12 | 3     | Query plans              | PASS   | All measured plans 0.06–0.85 ms; no index added      |
+| Date       | Phase | Step                     | Result   | Notes                                                |
+| ---------- | ----- | ------------------------ | -------- | ---------------------------------------------------- |
+| 2026-12-11 | —     | —                        | —        | M11 started                                          |
+| 2026-12-12 | 1     | Backend targeted tests   | PASS     | 26 tests across env and app                          |
+| 2026-12-12 | 1     | `npm run typecheck`      | PASS     | Both workspaces                                      |
+| 2026-12-12 | 1     | `npm run lint`           | PASS     | Both workspaces                                      |
+| 2026-12-12 | 1     | `npm test`               | PASS     | Backend 59, frontend 170                             |
+| 2026-12-12 | 1     | `npm run build`          | PASS     | Backend tsc; frontend 260.36 kB                      |
+| 2026-12-12 | 1     | `npm run format:check`   | PASS     | Prettier clean                                       |
+| 2026-12-12 | 1     | Image builds             | PASS     | API and web images built                             |
+| 2026-12-12 | 1     | Full stack smoke         | PASS     | Healthy; migrations applied; docs 404                |
+| 2026-12-12 | 2     | Targeted logging tests   | PASS     | 30 tests                                             |
+| 2026-12-12 | 2     | `npm test`               | PASS     | Backend 76, frontend 170                             |
+| 2026-12-12 | 2     | Manual request-id checks | PASS     | Generated on 200/404; client id ignored              |
+| 2026-12-12 | 3     | Seed production refusal  | PASS     | `NODE_ENV=production` exited 1 with refusal message  |
+| 2026-12-12 | 3     | Seed idempotency         | PASS     | Two runs: 11 projects, 1,020 live, 44 deleted tasks  |
+| 2026-12-12 | 3     | Load baseline            | PASS     | 2,263 requests, 0 errors, 224.07 req/s, p95 96.66 ms |
+| 2026-12-12 | 3     | Query plans              | PASS     | All measured plans 0.06–0.85 ms; no index added      |
+| 2026-12-12 | 4     | Runtime image audit      | PASS     | 6/6 expectations; CLI chain absent                   |
+| 2026-12-12 | 4     | Production image start   | PASS     | health 200, docs 404, openapi 200                    |
+| 2026-12-12 | 4     | Proxy spoofing tests     | PASS     | 19 app tests including rotating-XFF limiter case     |
+| 2026-12-12 | 4     | `npm audit --omit=dev`   | RECORDED | 3 high, build-only Prisma/effect chain               |
