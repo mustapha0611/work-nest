@@ -17,7 +17,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "test:db": "vitest run --config vitest.config.db.ts",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "perf:seed": "tsx --env-file=.env scripts/perf-seed.ts",
+    "perf:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.1.0",

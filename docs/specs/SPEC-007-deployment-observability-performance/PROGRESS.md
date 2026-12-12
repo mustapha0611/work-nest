@@ -12,8 +12,8 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 | ----- | ----------- | ------ | ------------ | -------------------------------------------------------- |
 | 1     | validated   | 0/3    | orchestrator | Topology, images, migrations and trusted-proxy config    |
 | 2     | validated   | 0/3    | orchestrator | Request ids, request logging and redaction               |
-| 3     | in_progress | 0/3    | orchestrator | Performance dataset, load baseline and query plans       |
-| 4     | pending     | 0/3    | —            | Image audit and remaining security follow-ups            |
+| 3     | validated   | 0/3    | orchestrator | Performance dataset, load baseline and query plans       |
+| 4     | in_progress | 0/3    | orchestrator | Image audit and remaining security follow-ups            |
 | 5     | pending     | 0/3    | —            | ADRs, docs, learning note 13, QA guide, final validation |
 
 Overall: **in_progress** (2026-12-11).
@@ -146,36 +146,60 @@ Smoke stack used a throwaway Compose project (`worknest-smoke`), a local `.env.p
 
 ### Phase 3: Performance baseline
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 #### Implementation
 
-- Pending.
+- Added `backend/scripts/perf-seed.ts`: development-only, deterministic dataset that owns one
+  workspace (`perf-lab`), resets only that workspace's projects and tasks, and refuses
+  `NODE_ENV=production` before environment validation so the refusal message is unambiguous.
+- Dataset: 3 members, 10 active + 1 archived project, 1,020 live tasks and 44 soft-deleted tasks with
+  mixed status, priority, assignee and due date. Verified idempotent by running the seed twice.
+- Added `backend/scripts/load-test.mjs`: signs in once, discovers the workspace and an active project
+  through the API, then runs closed-loop workers over `auth/me`, dashboard, projects and tasks.
+  Reports per endpoint requests, errors, req/s, min, p50, p95, p99, max and status counts; exits
+  non-zero on any failure. Uses only Node built-ins.
+- Added `perf:seed` and `perf:load` scripts; included `scripts/**/*.ts` in the backend typecheck and
+  scoped the type-aware ESLint config to TypeScript so the plain-JS load script lints without a
+  project binding.
+- Added `docs/performance.md` with dataset, environment, command, recorded output, trimmed plans and
+  the index decision.
+- No index or dependency was added.
 
 #### Validation
 
-| Step | Result | Evidence |
-| ---- | ------ | -------- |
-|      |        |          |
+| Step                         | Result | Evidence                                                                                        |
+| ---------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| Seed refused in production   | PASS   | `NODE_ENV=production` exited 1 with the explicit refusal message                                |
+| Seed idempotent              | PASS   | Two runs both reported 11 projects / 1,020 live tasks; SQL confirmed 44 deleted rows, 3 members |
+| `npm run perf:load`          | PASS   | 2,263 requests, 0 errors, 224.07 req/s, p50 36.29 ms, p95 96.66 ms                              |
+| Per-endpoint report          | PASS   | All four endpoints present with req/s, min/p50/p95/p99/max, statuses                            |
+| `EXPLAIN (ANALYZE, BUFFERS)` | PASS   | Task list 0.12 ms; project list 0.08 ms; dashboard counts 0.06–0.85 ms; recent tasks 0.20 ms    |
+| Backend typecheck / lint     | PASS   | `npm run typecheck -w backend`, `npm run lint -w backend`                                       |
+
+Full recorded output and plans are in `docs/performance.md`.
 
 #### Review
 
-| Category                 | Result | Evidence |
-| ------------------------ | ------ | -------- |
-| Correctness              |        |          |
-| Security & authorization |        |          |
-| API contract             |        |          |
-| Tests                    |        |          |
-| Design system            |        |          |
-| Cross-feature impact     |        |          |
-| Maintainability          |        |          |
-| Docs / ADR               |        |          |
+| Category                 | Result | Evidence                                                                        |
+| ------------------------ | ------ | ------------------------------------------------------------------------------- |
+| Correctness              | PASS   | Seed resets only its workspace; load test fails on any non-2xx or network error |
+| Security & authorization | PASS   | Load test reuses the real session cookie; no bypass or seeded secret leak       |
+| API contract             | PASS   | No application route, DTO or query behavior changed                             |
+| Tests                    | PASS   | Existing suite untouched; script behavior verified by running it                |
+| Design system            | N/A    | No UI change                                                                    |
+| Cross-feature impact     | PASS   | New scripts and docs only; no service or schema change                          |
+| Maintainability          | PASS   | Two small scripts, flags and defaults documented; no measurement dependency     |
+| Docs / ADR               | PASS   | `docs/performance.md` records method, output and limits                         |
 
 #### SKIPs and concerns
 
-- Pending.
+- The baseline ran in development mode against a Dockerized database. The compiled production image
+  and the deployment host were not measured; that is recorded as a limit, not extrapolated.
+- A search (`q`) baseline was not measured; the phase explicitly excluded `ILIKE` search.
+- Percentiles are nearest-rank over one run; no repeated-run variance analysis was performed.
 
 ### Phase 4: Image audit and security follow-ups
 
@@ -245,17 +269,21 @@ Smoke stack used a throwaway Compose project (`worknest-smoke`), a local `.env.p
 
 ## Validation history
 
-| Date       | Phase | Step                     | Result | Notes                                   |
-| ---------- | ----- | ------------------------ | ------ | --------------------------------------- |
-| 2026-12-11 | —     | —                        | —      | M11 started                             |
-| 2026-12-12 | 1     | Backend targeted tests   | PASS   | 26 tests across env and app             |
-| 2026-12-12 | 1     | `npm run typecheck`      | PASS   | Both workspaces                         |
-| 2026-12-12 | 1     | `npm run lint`           | PASS   | Both workspaces                         |
-| 2026-12-12 | 1     | `npm test`               | PASS   | Backend 59, frontend 170                |
-| 2026-12-12 | 1     | `npm run build`          | PASS   | Backend tsc; frontend 260.36 kB         |
-| 2026-12-12 | 1     | `npm run format:check`   | PASS   | Prettier clean                          |
-| 2026-12-12 | 1     | Image builds             | PASS   | API and web images built                |
-| 2026-12-12 | 1     | Full stack smoke         | PASS   | Healthy; migrations applied; docs 404   |
-| 2026-12-12 | 2     | Targeted logging tests   | PASS   | 30 tests                                |
-| 2026-12-12 | 2     | `npm test`               | PASS   | Backend 76, frontend 170                |
-| 2026-12-12 | 2     | Manual request-id checks | PASS   | Generated on 200/404; client id ignored |
+| Date       | Phase | Step                     | Result | Notes                                                |
+| ---------- | ----- | ------------------------ | ------ | ---------------------------------------------------- |
+| 2026-12-11 | —     | —                        | —      | M11 started                                          |
+| 2026-12-12 | 1     | Backend targeted tests   | PASS   | 26 tests across env and app                          |
+| 2026-12-12 | 1     | `npm run typecheck`      | PASS   | Both workspaces                                      |
+| 2026-12-12 | 1     | `npm run lint`           | PASS   | Both workspaces                                      |
+| 2026-12-12 | 1     | `npm test`               | PASS   | Backend 59, frontend 170                             |
+| 2026-12-12 | 1     | `npm run build`          | PASS   | Backend tsc; frontend 260.36 kB                      |
+| 2026-12-12 | 1     | `npm run format:check`   | PASS   | Prettier clean                                       |
+| 2026-12-12 | 1     | Image builds             | PASS   | API and web images built                             |
+| 2026-12-12 | 1     | Full stack smoke         | PASS   | Healthy; migrations applied; docs 404                |
+| 2026-12-12 | 2     | Targeted logging tests   | PASS   | 30 tests                                             |
+| 2026-12-12 | 2     | `npm test`               | PASS   | Backend 76, frontend 170                             |
+| 2026-12-12 | 2     | Manual request-id checks | PASS   | Generated on 200/404; client id ignored              |
+| 2026-12-12 | 3     | Seed production refusal  | PASS   | `NODE_ENV=production` exited 1 with refusal message  |
+| 2026-12-12 | 3     | Seed idempotency         | PASS   | Two runs: 11 projects, 1,020 live, 44 deleted tasks  |
+| 2026-12-12 | 3     | Load baseline            | PASS   | 2,263 requests, 0 errors, 224.07 req/s, p95 96.66 ms |
+| 2026-12-12 | 3     | Query plans              | PASS   | All measured plans 0.06–0.85 ms; no index added      |
