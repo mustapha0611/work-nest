@@ -1,6 +1,6 @@
 # Phase 4: Image audit and security follow-ups
 
-**Status:** pending
+**Status:** validated
 **Depends on:** Phase 1 (images and compose), Phase 2 (request logging)
 
 ## Goal
@@ -46,12 +46,12 @@ are intentionally not built yet.
 
 ## Acceptance criteria
 
-- [ ] The runtime image audit passes and its exact command/output is in the review.
-- [ ] Proxy spoofing tests pass.
-- [ ] Every M10 deployment finding has a status: fixed, accepted with trigger, or deferred with
+- [x] The runtime image audit passes and its exact command/output is in the review.
+- [x] Proxy spoofing tests pass.
+- [x] Every M10 deployment finding has a status: fixed, accepted with trigger, or deferred with
       trigger. None is silently dropped.
-- [ ] `npm audit --omit=dev` output is recorded.
-- [ ] No `npm audit fix --force` is run and no Prisma downgrade happens.
+- [x] `npm audit --omit=dev` output is recorded.
+- [x] No `npm audit fix --force` is run and no Prisma downgrade happens.
 
 ## Validation
 

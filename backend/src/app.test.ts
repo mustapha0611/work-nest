@@ -1,8 +1,8 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
-import { createLogger } from './lib/logger.js';
+import { createLogger, type Logger } from './lib/logger.js';
 
 interface HealthBody {
   data: {
@@ -125,6 +125,85 @@ describe('trusted proxy', () => {
   it('applies the configured hop count', () => {
     expect(buildApp({ TRUST_PROXY: '1' }).get('trust proxy')).toBe(1);
   });
+});
+
+interface CapturingApp {
+  app: ReturnType<typeof createApp>;
+  info: Mock<Logger['info']>;
+}
+
+/**
+ * Builds the real app with a recording logger.
+ *
+ * The completion line contains `req.ip`, so a request to a non-health route is
+ * enough to observe what Express resolved the address to. The health route is
+ * deliberately not logged, which is why these tests use a 404 instead.
+ */
+function buildAppWithLogger(overrides: NodeJS.ProcessEnv = {}): CapturingApp {
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'debug',
+    APP_ORIGIN: 'http://localhost:4200',
+    ...overrides,
+  });
+  const info = vi.fn<Logger['info']>();
+
+  return {
+    app: createApp({ env, logger: { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() } }),
+    info,
+  };
+}
+
+async function loggedIp({ app, info }: CapturingApp, forwardedFor: string) {
+  await request(app).get('/api/does-not-exist').set('X-Forwarded-For', forwardedFor);
+
+  // `finish` is emitted as the response flushes; yield once so the listener has
+  // run before the assertion reads the captured line.
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const call = info.mock.calls.find(([message]) => message === 'request.completed');
+  return call?.[1]?.ip;
+}
+
+describe('proxy address trust', () => {
+  it('ignores X-Forwarded-For when no proxy is trusted', async () => {
+    const ip = await loggedIp(buildAppWithLogger(), '203.0.113.9');
+
+    expect(ip).toBeDefined();
+    expect(ip).not.toBe('203.0.113.9');
+  });
+
+  it('uses the address appended by the trusted proxy', async () => {
+    const ip = await loggedIp(
+      buildAppWithLogger({ TRUST_PROXY: '1' }),
+      '198.51.100.7, 203.0.113.9',
+    );
+
+    expect(ip).toBe('203.0.113.9');
+  });
+
+  it('cannot rotate the sign-in limiter key with a spoofed header', async () => {
+    // Without proxy trust the socket address is the key. Changing the header on
+    // every attempt must not create fresh buckets, so the sixth attempt is still
+    // the one that trips the per-account limit of five.
+    const app = buildApp();
+
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      const response = await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', `203.0.113.${attempt}`)
+        .send({ email: 'spoofed@example.com', password: 'not-the-password' });
+
+      expect(response.status).toBe(401);
+    }
+
+    const blocked = await request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.200')
+      .send({ email: 'spoofed@example.com', password: 'not-the-password' });
+
+    expect(blocked.status).toBe(429);
+  }, 30_000);
 });
 
 describe('request ids', () => {
