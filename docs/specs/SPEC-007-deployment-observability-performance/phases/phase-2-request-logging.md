@@ -1,6 +1,6 @@
 # Phase 2: Request logging and correlation ids
 
-**Status:** pending
+**Status:** validated
 **Depends on:** Phase 1 (`TRUST_PROXY` decides whether an incoming id may be trusted)
 
 ## Goal

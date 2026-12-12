@@ -13,6 +13,8 @@ import type { PublicUser } from '../modules/auth/auth.types.js';
 declare global {
   namespace Express {
     interface Request {
+      /** Set by the request logger; present for every request it handles. */
+      requestId?: string;
       user?: PublicUser;
       membership?: { workspaceId: string; role: Role };
       project?: { id: string; workspaceId: string; status: ProjectStatus };

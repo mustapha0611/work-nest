@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import type { Env } from './config/env.js';
 import type { Logger } from './lib/logger.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { createRequestLogger } from './middleware/request-logger.js';
 import { createApiRouter } from './routes/index.js';
 
 export interface AppDependencies {
@@ -26,6 +27,10 @@ export function createApp({ env, logger }: AppDependencies): Express {
   // count is deliberate: `true` would trust a client-supplied header as well as
   // the proxy's, which is how address spoofing starts.
   app.set('trust proxy', env.TRUST_PROXY);
+
+  // Correlation first: the id belongs on every response, and the completion
+  // line should exist even if a later middleware rejects the request.
+  app.use(createRequestLogger(env, logger));
   app.use(helmet());
 
   // Every API response depends on who is asking, and some carry a session

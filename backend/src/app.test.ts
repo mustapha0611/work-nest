@@ -126,3 +126,42 @@ describe('trusted proxy', () => {
     expect(buildApp({ TRUST_PROXY: '1' }).get('trust proxy')).toBe(1);
   });
 });
+
+describe('request ids', () => {
+  it('returns a generated id on a successful response', async () => {
+    const response = await request(buildApp()).get('/api/health');
+
+    expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('returns an id on a 404 response too', async () => {
+    const response = await request(buildApp()).get('/api/does-not-exist');
+
+    expect(response.status).toBe(404);
+    expect(response.headers['x-request-id']).toEqual(expect.any(String));
+  });
+
+  it('ignores a client-supplied id when no proxy is trusted', async () => {
+    const response = await request(buildApp())
+      .get('/api/health')
+      .set('X-Request-Id', 'client-request-1234');
+
+    expect(response.headers['x-request-id']).not.toBe('client-request-1234');
+  });
+
+  it('reuses a safe client id when one proxy is trusted', async () => {
+    const response = await request(buildApp({ TRUST_PROXY: '1' }))
+      .get('/api/health')
+      .set('X-Request-Id', 'client-request-1234');
+
+    expect(response.headers['x-request-id']).toBe('client-request-1234');
+  });
+
+  it('replaces a malformed id even when one proxy is trusted', async () => {
+    const response = await request(buildApp({ TRUST_PROXY: '1' }))
+      .get('/api/health')
+      .set('X-Request-Id', 'bad id!');
+
+    expect(response.headers['x-request-id']).not.toBe('bad id!');
+  });
+});
