@@ -12,11 +12,11 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 | ----- | --------- | ------ | ------------ | ------------------------------------------------------------- |
 | 1     | validated | 0/3    | orchestrator | Playwright foundation, isolated E2E database and a smoke test |
 | 2     | validated | 0/3    | orchestrator | Browser journeys for auth, data and authorization             |
-| 3     | pending   | 0/3    | —            | GitHub Actions pipeline                                       |
+| 3     | validated | 0/3    | orchestrator | GitHub Actions pipeline, green on run 49109754437             |
 | 4     | pending   | 0/3    | —            | ADR, testing docs, learning note, QA and final validation     |
 
-Overall: **in_progress** (2026-12-12). Phase 1 implemented, validated and self-reviewed; awaiting
-user sign-off before Phase 2.
+Overall: **in_progress** (2026-12-13). Phases 1–3 implemented and validated; the CI workflow passes on
+GitHub. Phase 4 (ADR, learning note, QA guide and final validation) remains.
 
 ## Phase details
 
@@ -178,13 +178,71 @@ The 18 tests are the setup project plus 17 Chromium journeys across seven spec f
 
 ### Phase 3: CI pipeline
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13 13:32
 
 #### Implementation
 
-- Pending.
+- `.github/workflows/ci.yml` runs on every push and pull request, cancels superseded runs per branch,
+  and grants only `contents: read`. Node comes from `.nvmrc`; npm is cached.
+- Three independent jobs: Quality (`npm ci`, Prisma generate, format, typecheck, lint, unit tests,
+  build), Database tests (`worknest_test` service, Prisma generate, `test:db`), and Browser E2E
+  (`worknest_e2e_test` created by `e2e-db.ts`, Chromium install, `npm run e2e`).
+- PostgreSQL 18.6 service containers are health-checked with `pg_isready`. Credentials are throwaway
+  and scoped to the job; no repository secret is used.
+- `DATABASE_URL` is set per job because `prisma.config.ts` calls `env('DATABASE_URL')`, which fails
+  `prisma generate` when absent. Quality uses an unused name; the other jobs use their own database.
+- A failed E2E job uploads `playwright-report/` and `test-results/` for seven days.
+- `docs/testing.md` documents layers, isolation, flake policy, the CI map, local reproduction and
+  what CI does not prove. The README adds the E2E scripts, CI section and testing link.
+- One test was relocated with user approval after CI exposed a hidden PostgreSQL dependency; see the
+  phase file's recorded deviation.
+
+#### Validation
+
+| Step                          | Result | Evidence                                                                 |
+| ----------------------------- | ------ | ------------------------------------------------------------------------ |
+| Workflow YAML parse           | PASS   | `yaml.parse` → `CI`, `push`/`pull_request`, `quality`/`database`/`e2e`   |
+| `npm run format:check`        | PASS   | exit 0                                                                   |
+| `npm run typecheck`           | PASS   | exit 0, including `typecheck:e2e`                                        |
+| `npm run lint`                | PASS   | exit 0                                                                   |
+| `npm test`                    | PASS   | exit 0; backend 9 files / 81 tests, frontend 20 files / 170 tests        |
+| `npm run test:db -w backend`  | PASS   | exit 0; 6 files / 143 tests                                              |
+| `npm run build`               | PASS   | exit 0; backend + Angular production bundle                              |
+| `npm run e2e`                 | PASS   | exit 0; 18 Chromium tests in 49.8 s                                      |
+| Unit suite without a database | PASS   | backend tests pass with `DATABASE_URL` on a closed port                  |
+| GitHub run `49108821956`      | FAIL   | every job: missing `DATABASE_URL` at Prisma generate; fixed in `ebc6072` |
+| GitHub run `49109163630`      | FAIL   | Database and Browser E2E pass; Quality fails at `app.test.ts:197`; fixed |
+| GitHub run `49109754437`      | PASS   | Quality, Database tests and Browser E2E all `success`; head `d4044c9`    |
+
+#### Review
+
+| Category                 | Result  | Evidence                                                                                                             |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Correctness              | PASS    | The same commands run locally and in CI; each job owns its database; the third observed run is green.                |
+| Security & authorization | PASS    | `contents: read`, no secret, job-scoped throwaway credentials, no artifact on success; no token or password printed. |
+| API contract             | N/A     | No endpoint or DTO changed.                                                                                          |
+| Tests                    | PASS    | Coverage preserved after the approved relocation; the suite no longer needs Docker to pass on a runner.              |
+| Design system            | N/A     | No UI or token changed.                                                                                              |
+| Cross-feature impact     | PASS    | Workflow and docs only in the final diff; unit, DB, build and E2E gates remain green.                                |
+| Maintainability          | PASS    | Three readable jobs, no matrix before a second runtime, duplicated `npm ci` accepted for clarity.                    |
+| Docs / ADR               | CONCERN | ADR 0012, learning note 14 and the M12 QA guide are Phase 4; `docs/testing.md` already carries the operational map.  |
+
+#### SKIPs and concerns
+
+- **SKIP — Firefox and WebKit.** CI installs and runs Chromium only.
+- **SKIP — production `Secure` cookie over HTTPS.** E2E runs `NODE_ENV=test` over HTTP.
+- **SKIP — accessibility scanning, visual regression and performance budgets.** Out of scope.
+- **SKIP — production Docker images.** The quality job builds the apps; image checks stay in the
+  deployment QA guide.
+- **CONCERN — Node 20 action annotation.** `actions/checkout@v4` and `actions/setup-node@v4` are forced
+  onto Node 24 with a deprecation annotation. It did not affect the run; bumping the actions is a
+  small follow-up.
+- **CONCERN — browser install cost.** Chromium is downloaded on every E2E run. Caching is deferred
+  until job duration is a demonstrated problem.
+- **CONCERN — one approved deviation.** A limiter test moved from `app.test.ts` to
+  `middleware/rate-limit.test.ts`; recorded in the phase file and checklist.
 
 ### Phase 4: Documentation, ADR and QA
 
@@ -219,3 +277,15 @@ The 18 tests are the setup project plus 17 Chromium journeys across seven spec f
 | 2026-12-12 | 2     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests                           |
 | 2026-12-12 | 2     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests; stability check          |
 | 2026-12-12 | 2     | `npm run e2e` (3)      | PASS    | exit 0; 18 tests; fresh-server check       |
+| 2026-12-13 | 3     | Workflow YAML parse    | PASS    | 3 jobs, push and pull_request triggers     |
+| 2026-12-13 | 3     | `npm run format:check` | PASS    | exit 0                                     |
+| 2026-12-13 | 3     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
+| 2026-12-13 | 3     | `npm run lint`         | PASS    | exit 0                                     |
+| 2026-12-13 | 3     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20      |
+| 2026-12-13 | 3     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
+| 2026-12-13 | 3     | `npm run build`        | PASS    | exit 0                                     |
+| 2026-12-13 | 3     | `npm run e2e`          | PASS    | exit 0; 18 tests in 49.8 s                 |
+| 2026-12-13 | 3     | Unit tests, no DB      | PASS    | closed-port `DATABASE_URL`, backend 81/9   |
+| 2026-12-13 | 3     | GitHub run 49108821956 | FAIL    | missing `DATABASE_URL` at Prisma generate  |
+| 2026-12-13 | 3     | GitHub run 49109163630 | FAIL    | limiter test 401 vs 500; DB and E2E passed |
+| 2026-12-13 | 3     | GitHub run 49109754437 | PASS    | Quality, Database, Browser E2E all success |
