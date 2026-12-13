@@ -308,47 +308,48 @@ The 18 tests are the setup project plus 17 Chromium journeys across seven spec f
 
 ## Validation history
 
-| Date       | Phase | Step                   | Result  | Notes                                      |
-| ---------- | ----- | ---------------------- | ------- | ------------------------------------------ |
-| 2026-12-12 | 1     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
-| 2026-12-12 | 1     | `npm run lint`         | PASS    | exit 0                                     |
-| 2026-12-12 | 1     | `npm test`             | PASS    | exit 0; backend 79/8, frontend 170/20      |
-| 2026-12-12 | 1     | `npm run build`        | PASS    | exit 0; backend + Angular production build |
-| 2026-12-12 | 1     | `npm run format:check` | PASS    | exit 0                                     |
-| 2026-12-12 | 1     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
-| 2026-12-12 | 1     | `npm run e2e:db`       | PASS    | exit 0; migrate, truncate, seed            |
-| 2026-12-12 | 1     | `npm run e2e`          | PASS    | exit 0; 3 Chromium tests in 15.9 s         |
-| 2026-12-12 | 1     | Database-name guard    | PASS    | dev database URL refused with exit 1       |
-| 2026-12-12 | 1     | GitHub Actions run     | NOT RUN | Workflow is Phase 3; no run attempted      |
-| 2026-12-12 | 2     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
-| 2026-12-12 | 2     | `npm run lint`         | PASS    | exit 0                                     |
-| 2026-12-12 | 2     | `npm test`             | PASS    | exit 0; backend 79/8, frontend 170/20      |
-| 2026-12-12 | 2     | `npm run build`        | PASS    | exit 0                                     |
-| 2026-12-12 | 2     | `npm run format:check` | PASS    | exit 0                                     |
-| 2026-12-12 | 2     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
-| 2026-12-12 | 2     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests                           |
-| 2026-12-12 | 2     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests; stability check          |
-| 2026-12-12 | 2     | `npm run e2e` (3)      | PASS    | exit 0; 18 tests; fresh-server check       |
-| 2026-12-13 | 3     | Workflow YAML parse    | PASS    | 3 jobs, push and pull_request triggers     |
-| 2026-12-13 | 3     | `npm run format:check` | PASS    | exit 0                                     |
-| 2026-12-13 | 3     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
-| 2026-12-13 | 3     | `npm run lint`         | PASS    | exit 0                                     |
-| 2026-12-13 | 3     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20      |
-| 2026-12-13 | 3     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
-| 2026-12-13 | 3     | `npm run build`        | PASS    | exit 0                                     |
-| 2026-12-13 | 3     | `npm run e2e`          | PASS    | exit 0; 18 tests in 49.8 s                 |
-| 2026-12-13 | 3     | Unit tests, no DB      | PASS    | closed-port `DATABASE_URL`, backend 81/9   |
-| 2026-12-13 | 3     | GitHub run 49108821956 | FAIL    | missing `DATABASE_URL` at Prisma generate  |
-| 2026-12-13 | 3     | GitHub run 49109163630 | FAIL    | limiter test 401 vs 500; DB and E2E passed |
-| 2026-12-13 | 3     | GitHub run 49109754437 | PASS    | Quality, Database, Browser E2E all success |
-| 2026-12-13 | 4     | `npm run format:check` | PASS    | exit 0                                     |
-| 2026-12-13 | 4     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
-| 2026-12-13 | 4     | `npm run lint`         | PASS    | exit 0                                     |
-| 2026-12-13 | 4     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20      |
-| 2026-12-13 | 4     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
-| 2026-12-13 | 4     | `npm run build`        | PASS    | exit 0                                     |
-| 2026-12-13 | 4     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests in 50.1 s                 |
-| 2026-12-13 | 4     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests in 48.6 s                 |
-| 2026-12-13 | 4     | Name guard             | PASS    | development URL refused with exit 1        |
-| 2026-12-13 | 4     | Relative links         | PASS    | 126 links checked, 0 dead                  |
-| 2026-12-13 | 4     | GitHub run 49109754437 | PASS    | already recorded in Phase 3                |
+| Date       | Phase | Step                   | Result  | Notes                                       |
+| ---------- | ----- | ---------------------- | ------- | ------------------------------------------- |
+| 2026-12-12 | 1     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`            |
+| 2026-12-12 | 1     | `npm run lint`         | PASS    | exit 0                                      |
+| 2026-12-12 | 1     | `npm test`             | PASS    | exit 0; backend 79/8, frontend 170/20       |
+| 2026-12-12 | 1     | `npm run build`        | PASS    | exit 0; backend + Angular production build  |
+| 2026-12-12 | 1     | `npm run format:check` | PASS    | exit 0                                      |
+| 2026-12-12 | 1     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                 |
+| 2026-12-12 | 1     | `npm run e2e:db`       | PASS    | exit 0; migrate, truncate, seed             |
+| 2026-12-12 | 1     | `npm run e2e`          | PASS    | exit 0; 3 Chromium tests in 15.9 s          |
+| 2026-12-12 | 1     | Database-name guard    | PASS    | dev database URL refused with exit 1        |
+| 2026-12-12 | 1     | GitHub Actions run     | NOT RUN | Workflow is Phase 3; no run attempted       |
+| 2026-12-12 | 2     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`            |
+| 2026-12-12 | 2     | `npm run lint`         | PASS    | exit 0                                      |
+| 2026-12-12 | 2     | `npm test`             | PASS    | exit 0; backend 79/8, frontend 170/20       |
+| 2026-12-12 | 2     | `npm run build`        | PASS    | exit 0                                      |
+| 2026-12-12 | 2     | `npm run format:check` | PASS    | exit 0                                      |
+| 2026-12-12 | 2     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                 |
+| 2026-12-12 | 2     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests                            |
+| 2026-12-12 | 2     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests; stability check           |
+| 2026-12-12 | 2     | `npm run e2e` (3)      | PASS    | exit 0; 18 tests; fresh-server check        |
+| 2026-12-13 | 3     | Workflow YAML parse    | PASS    | 3 jobs, push and pull_request triggers      |
+| 2026-12-13 | 3     | `npm run format:check` | PASS    | exit 0                                      |
+| 2026-12-13 | 3     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`            |
+| 2026-12-13 | 3     | `npm run lint`         | PASS    | exit 0                                      |
+| 2026-12-13 | 3     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20       |
+| 2026-12-13 | 3     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                 |
+| 2026-12-13 | 3     | `npm run build`        | PASS    | exit 0                                      |
+| 2026-12-13 | 3     | `npm run e2e`          | PASS    | exit 0; 18 tests in 49.8 s                  |
+| 2026-12-13 | 3     | Unit tests, no DB      | PASS    | closed-port `DATABASE_URL`, backend 81/9    |
+| 2026-12-13 | 3     | GitHub run 49108821956 | FAIL    | missing `DATABASE_URL` at Prisma generate   |
+| 2026-12-13 | 3     | GitHub run 49109163630 | FAIL    | limiter test 401 vs 500; DB and E2E passed  |
+| 2026-12-13 | 3     | GitHub run 49109754437 | PASS    | Quality, Database, Browser E2E all success  |
+| 2026-12-13 | 4     | `npm run format:check` | PASS    | exit 0                                      |
+| 2026-12-13 | 4     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`            |
+| 2026-12-13 | 4     | `npm run lint`         | PASS    | exit 0                                      |
+| 2026-12-13 | 4     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20       |
+| 2026-12-13 | 4     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                 |
+| 2026-12-13 | 4     | `npm run build`        | PASS    | exit 0                                      |
+| 2026-12-13 | 4     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests in 50.1 s                  |
+| 2026-12-13 | 4     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests in 48.6 s                  |
+| 2026-12-13 | 4     | Name guard             | PASS    | development URL refused with exit 1         |
+| 2026-12-13 | 4     | Relative links         | PASS    | 126 links checked, 0 dead                   |
+| 2026-12-13 | 4     | GitHub run 49109754437 | PASS    | already recorded in Phase 3                 |
+| 2026-12-13 | 4     | GitHub run 49111312015 | PASS    | `main` at `c3b02da`, all three jobs success |

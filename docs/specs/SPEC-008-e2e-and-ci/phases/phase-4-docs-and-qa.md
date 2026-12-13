@@ -104,6 +104,7 @@ Plus a relative-link check over the new and changed docs.
 | Name guard                   | PASS   | development `worknest` URL → exit 1, `Refusing… must end with "_test"`  |
 | Relative links               | PASS   | 126 relative links checked across the changed docs, 0 dead              |
 | GitHub run `49109754437`     | PASS   | Quality, Database tests and Browser E2E all `success`; head `d4044c9`   |
+| GitHub run `49111312015`     | PASS   | `main` at `c3b02da`; all three jobs `success`                           |
 
 ### Relative-link check
 

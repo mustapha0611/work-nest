@@ -123,6 +123,6 @@ Do not drop `worknest` or `worknest_test` unless you mean to remove development 
 
 ## Evidence log
 
-| Date       | Commit           | Tester       | Cases run       | Result           | Notes                                                                                                                                     |
-| ---------- | ---------------- | ------------ | --------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-13 | `76e299f` + docs | orchestrator | QA-001,2,3,5,12 | passed with gaps | Gate all exit 0: backend 81/9, frontend 170/20, DB 143/6, E2E 18 at 50.1 s and 48.6 s; guard exit 1; CI run 49109754437 all jobs success. |
+| Date       | Commit           | Tester       | Cases run       | Result           | Notes                                                                                                                                                               |
+| ---------- | ---------------- | ------------ | --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-13 | `76e299f` + docs | orchestrator | QA-001,2,3,5,12 | passed with gaps | Gate all exit 0: backend 81/9, frontend 170/20, DB 143/6, E2E 18 at 50.1 s and 48.6 s; guard exit 1; CI runs 49109754437 and 49111312015 (`main`) all jobs success. |
