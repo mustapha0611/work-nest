@@ -13,10 +13,10 @@ on user-directed re-implementation. Three failed cycles → `blocked`.
 | 1     | validated | 0/3    | orchestrator | Playwright foundation, isolated E2E database and a smoke test |
 | 2     | validated | 0/3    | orchestrator | Browser journeys for auth, data and authorization             |
 | 3     | validated | 0/3    | orchestrator | GitHub Actions pipeline, green on run 49109754437             |
-| 4     | pending   | 0/3    | —            | ADR, testing docs, learning note, QA and final validation     |
+| 4     | validated | 0/3    | orchestrator | ADR, testing docs, learning note, QA and final validation     |
 
-Overall: **in_progress** (2026-12-13). Phases 1–3 implemented and validated; the CI workflow passes on
-GitHub. Phase 4 (ADR, learning note, QA guide and final validation) remains.
+Overall: **awaiting_approval** (2026-12-13). All four phases are implemented and validated, the final
+gate passes, and CI run 49109754437 is green. User sign-off is the remaining step.
 
 ## Phase details
 
@@ -246,13 +246,65 @@ The 18 tests are the setup project plus 17 Chromium journeys across seven spec f
 
 ### Phase 4: Documentation, ADR and QA
 
-**Status:** pending
+**Status:** validated
 **Cycles:** 0/3
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-13
 
 #### Implementation
 
-- Pending.
+- ADR 0012 records the suite shape, the three CI jobs, disposable databases, storage state, no
+  retries, alternatives, consequences and what the gate does not prove.
+- `docs/testing.md` maps the four test layers, data isolation, the flake policy, the CI job table,
+  local reproduction, the `DATABASE_URL` requirement, branch protection and related reading.
+- Learning note 14 explains the browser-only seams, the `_test` guard, determinism choices and the two
+  real CI failures. Learning exercises 14 are reversible experiments on the same ideas.
+- The M12 QA guide lists 15 cases; automated cases are marked from the final run, manual cases remain
+  `NOT RUN` with reasons.
+- README and architecture now describe the suite and CI as delivered, with the M12 roadmap row,
+  testing section, `e2e/` boundary, E2E scripts and ADR 0012 links.
+- Indexes link ADR 0012, learning note 14 and the M12 QA guide. No application code, schema,
+  migration or test assertion changed in this phase.
+
+#### Validation
+
+| Step                     | Result | Evidence                                                             |
+| ------------------------ | ------ | -------------------------------------------------------------------- |
+| `npm run format:check`   | PASS   | exit 0                                                               |
+| `npm run typecheck`      | PASS   | exit 0, including `typecheck:e2e`                                    |
+| `npm run lint`           | PASS   | exit 0                                                               |
+| `npm test`               | PASS   | exit 0; backend 9 files / 81 tests, frontend 20 files / 170 tests    |
+| `npm run test:db`        | PASS   | exit 0; 6 files / 143 tests                                          |
+| `npm run build`          | PASS   | exit 0                                                               |
+| `npm run e2e` (1)        | PASS   | exit 0; 18 tests in 50.1 s                                           |
+| `npm run e2e` (2)        | PASS   | exit 0; 18 tests in 48.6 s                                           |
+| Name guard               | PASS   | development database URL refused with exit 1 and an explicit message |
+| Relative links           | PASS   | 126 links checked, 0 dead                                            |
+| GitHub run `49109754437` | PASS   | all three jobs `success`                                             |
+
+#### Review
+
+| Category                 | Result | Evidence                                                                                               |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
+| Correctness              | PASS   | Commands, ports, job names and database names match the implementation.                                |
+| Security & authorization | PASS   | Docs state no secret, job-scoped credentials, the `_test` guard, and what is never logged.             |
+| API contract             | N/A    | No endpoint or DTO changed.                                                                            |
+| Tests                    | PASS   | Full gate green; two consecutive E2E runs; QA gaps explicit and no unrun case called a pass.           |
+| Design system            | N/A    | No UI or token changed.                                                                                |
+| Cross-feature impact     | PASS   | Phase 4 touches only docs and indexes; the application and workflow are unchanged after the green run. |
+| Maintainability          | PASS   | One ADR, one note plus exercises, one QA guide and index links; no duplicated testing narrative.       |
+| Docs / ADR               | PASS   | ADR, testing map, learning note, QA guide, README and architecture are consistent.                     |
+
+#### SKIPs and concerns
+
+- **SKIP — Firefox and WebKit, production HTTPS, axe, visual regression and CI performance budgets.**
+  Out of scope; each is a named `NOT RUN` case in the M12 QA guide.
+- **SKIP — production Docker images.** Covered by the M11 guide; CI builds the apps, not the images.
+- **SKIP — CI failure artifact observation.** Both failed runs stopped before Chromium, so no browser
+  report exists to inspect. QA-006 stays `NOT RUN`.
+- **SKIP — branch protection.** A repository setting, not code; QA-015 stays `NOT RUN`.
+- **CONCERN — Node 20 action annotation.** `actions/checkout@v4` and `actions/setup-node@v4` are
+  forced onto Node 24 with a deprecation annotation; harmless, but worth bumping later.
+- **CONCERN — Chromium download per run.** Caching is deferred until install time is a real problem.
 
 ## Validation history
 
@@ -289,3 +341,14 @@ The 18 tests are the setup project plus 17 Chromium journeys across seven spec f
 | 2026-12-13 | 3     | GitHub run 49108821956 | FAIL    | missing `DATABASE_URL` at Prisma generate  |
 | 2026-12-13 | 3     | GitHub run 49109163630 | FAIL    | limiter test 401 vs 500; DB and E2E passed |
 | 2026-12-13 | 3     | GitHub run 49109754437 | PASS    | Quality, Database, Browser E2E all success |
+| 2026-12-13 | 4     | `npm run format:check` | PASS    | exit 0                                     |
+| 2026-12-13 | 4     | `npm run typecheck`    | PASS    | exit 0, includes `typecheck:e2e`           |
+| 2026-12-13 | 4     | `npm run lint`         | PASS    | exit 0                                     |
+| 2026-12-13 | 4     | `npm test`             | PASS    | exit 0; backend 81/9, frontend 170/20      |
+| 2026-12-13 | 4     | `npm run test:db`      | PASS    | exit 0; 143 tests / 6 files                |
+| 2026-12-13 | 4     | `npm run build`        | PASS    | exit 0                                     |
+| 2026-12-13 | 4     | `npm run e2e` (1)      | PASS    | exit 0; 18 tests in 50.1 s                 |
+| 2026-12-13 | 4     | `npm run e2e` (2)      | PASS    | exit 0; 18 tests in 48.6 s                 |
+| 2026-12-13 | 4     | Name guard             | PASS    | development URL refused with exit 1        |
+| 2026-12-13 | 4     | Relative links         | PASS    | 126 links checked, 0 dead                  |
+| 2026-12-13 | 4     | GitHub run 49109754437 | PASS    | already recorded in Phase 3                |

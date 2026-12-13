@@ -38,6 +38,8 @@ They are not API documentation. For the current system shape, read
 | [12-exercises.md](12-exercises.md)                                       | Contract experiments: coverage, schema drift, review findings, keyboard QA   |
 | [13-deployment-and-observability.md](13-deployment-and-observability.md) | One-origin topology, pruned images, request ids, logging, measured baseline  |
 | [13-exercises.md](13-exercises.md)                                       | Deployment experiments: trace an id, break trust, compare images, scale data |
+| [14-e2e-and-ci.md](14-e2e-and-ci.md)                                     | Browser seams, disposable databases, deterministic runs, CI evidence         |
+| [14-exercises.md](14-exercises.md)                                       | Test experiments: fail a journey, trip the guard, count sign-ins, read CI    |
 
 ## Code example style
 
@@ -53,6 +55,6 @@ these rules:
 
 ## Scope
 
-M11 (deployment topology, observability and performance baseline) as of 2026-12-12. Notes are added
-per milestone rather than written up front; anything not yet implemented is described as a gap, not as
-a feature.
+M11 (deployment topology, observability and performance baseline) as of 2026-12-12. M12 adds browser
+end-to-end tests and the GitHub Actions gate. Notes are added per milestone rather than written up
+front; anything not yet implemented is described as a gap, not as a feature.

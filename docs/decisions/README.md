@@ -17,6 +17,7 @@ Record important decisions as numbered Markdown files, for example `0001-package
 | [0009](0009-openapi-generated-from-zod.md)         | OpenAPI document generated from Zod schemas   |
 | [0010](0010-production-topology-and-migrations.md) | One-origin topology and one-shot migrations   |
 | [0011](0011-request-logging-and-correlation.md)    | Request correlation and one-line logging      |
+| [0012](0012-e2e-testing-and-ci.md)                 | Browser E2E tests and a three-job CI pipeline |
 
 Suggested template:
 

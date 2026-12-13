@@ -2,11 +2,12 @@
 
 A learning-first, production-minded team project and task management platform.
 
-The repository currently contains the application skeleton, the database schema, the authentication
+The repository now contains the application skeleton, the database schema, the authentication
 flow, workspaces with membership and roles, projects, project-scoped tasks, and a workspace dashboard
 across API and Angular screens. The API publishes an OpenAPI 3.1 contract generated from its Zod
 schemas, with a development Swagger UI. M11 adds a production-like Docker topology, request
-correlation and logging, and a measured performance baseline.
+correlation and logging, and a measured performance baseline. M12 adds Chromium end-to-end tests and
+a GitHub Actions pipeline that runs the quality gate on every push and pull request.
 
 ## Stack
 
@@ -232,8 +233,8 @@ docs/                   Architecture, API conventions, design system, permission
 
 ## Roadmap
 
-M11 is complete and awaiting approval. The next milestone is scoped after this one is approved; the
-table lists what each milestone delivered.
+M12 is complete. The next milestone is scoped after this one is approved; the table lists what each
+milestone delivered.
 
 | Milestone | Scope                                                       |
 | --------- | ----------------------------------------------------------- |
@@ -249,3 +250,4 @@ table lists what each milestone delivered.
 | M9        | Workspace dashboard with live counts and recent tasks       |
 | M10       | OpenAPI contract, security review and accessibility review  |
 | M11       | Production topology, observability and performance baseline |
+| M12       | Browser E2E tests and a GitHub Actions CI pipeline          |

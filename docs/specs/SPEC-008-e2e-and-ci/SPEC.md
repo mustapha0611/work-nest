@@ -1,6 +1,6 @@
 # SPEC-008: Browser end-to-end tests and continuous integration
 
-**Status:** Draft
+**Status:** Awaiting approval
 **Created:** 2026-12-12
 **Owner:** orchestrator
 
@@ -67,7 +67,7 @@ That leaves three risks:
 | 1     | E2E foundation: isolated database, server orchestration, smoke journey             | `playwright.config.ts`, `e2e/`, `backend/scripts/e2e-db.ts`, `frontend/proxy.e2e.conf.json`, workspace scripts | validated |
 | 2     | Browser journeys for auth, workspaces, projects, tasks, authorization and keyboard | `e2e/*.spec.ts`, `e2e/support/`, role storage states                                                           | validated |
 | 3     | GitHub Actions pipeline with PostgreSQL, artifacts and local parity                | `.github/workflows/ci.yml`                                                                                     | validated |
-| 4     | Documentation, ADR, learning note, QA guide and final validation                   | `docs/decisions/0012-*`, `docs/testing.md`, `docs/learning/14-*`, `docs/qa/M12-*`, README and architecture     | pending   |
+| 4     | Documentation, ADR, learning note, QA guide and final validation                   | `docs/decisions/0012-*`, `docs/testing.md`, `docs/learning/14-*`, `docs/qa/M12-*`, README and architecture     | validated |
 
 ## Validation
 
