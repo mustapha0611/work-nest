@@ -16,7 +16,7 @@ correlation and logging, and a measured performance baseline.
 | Backend     | Node.js 24, Express 5, TypeScript 5.9, ESM                    |
 | Frontend TS | TypeScript 6.0.3 (required by Angular 22)                     |
 | Database    | PostgreSQL 18.6 in Docker, Prisma 7 (from the data milestone) |
-| Tests       | Vitest + Supertest (API), Angular unit-test builder (web)     |
+| Tests       | Vitest + Supertest (API), Angular builder (web), Playwright   |
 
 Frontend and backend intentionally use different TypeScript versions. See
 [ADR 0002](docs/decisions/0002-runtime-and-typescript-versions.md).
@@ -68,6 +68,9 @@ Run from the repository root.
 | `npm run format`                                                 | Prettier across the repository                         |
 | `npm run format:check`                                           | Prettier check only, as used by CI                     |
 | `npm run test:db -w backend`                                     | Migrates `worknest_test`, then runs the DB tests       |
+| `npm run e2e`                                                    | Resets `worknest_e2e_test` and runs the Chromium suite |
+| `npm run e2e:db`                                                 | Only prepares the E2E database                         |
+| `npm run e2e:ui`                                                 | Playwright UI after preparing the E2E database         |
 | `npm run db:seed -w backend`                                     | Creates or refreshes the two development accounts      |
 | `npm run perf:seed -w backend`                                   | Creates the fixed `perf-lab` performance dataset       |
 | `npm run perf:load -w backend -- --duration 10 --concurrency 10` | Runs the read baseline                                 |
@@ -77,6 +80,20 @@ the browser only ever talks to one origin during development.
 
 Open `http://localhost:4200` — an anonymous visitor is redirected to the login screen. The diagnostics
 page at `/status` reports whether the API is reachable.
+
+The browser suite uses its own ports (`:3100` API, `:4300` web) and its own disposable database, so it
+does not disturb a running development server. See [Testing](docs/testing.md) for each test layer and
+the data-isolation rules.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. Three
+independent jobs cover the quality gate, the database suite and the Chromium journeys, with
+PostgreSQL 18.6 as a service container. A failed E2E job uploads its Playwright report and traces for
+seven days. No repository secret is required.
+
+[Testing](docs/testing.md#reproduce-ci-locally) lists the same commands in the same order, so a local
+run is the closest reproduction of the workflow.
 
 ## Signing in
 
@@ -204,6 +221,7 @@ docs/                   Architecture, API conventions, design system, permission
 - [Deployment](docs/deployment.md)
 - [Observability](docs/observability.md)
 - [Performance baseline](docs/performance.md)
+- [Testing](docs/testing.md)
 - [Design system](docs/design-system.md)
 - [QA guides](docs/qa/README.md) — manual verification scripts, one per milestone
 - [Security review (M10)](docs/reviews/security-M10.md)
