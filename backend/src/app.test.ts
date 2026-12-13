@@ -182,28 +182,9 @@ describe('proxy address trust', () => {
     expect(ip).toBe('203.0.113.9');
   });
 
-  it('cannot rotate the sign-in limiter key with a spoofed header', async () => {
-    // Without proxy trust the socket address is the key. Changing the header on
-    // every attempt must not create fresh buckets, so the sixth attempt is still
-    // the one that trips the per-account limit of five.
-    const app = buildApp();
-
-    for (let attempt = 1; attempt <= 5; attempt += 1) {
-      const response = await request(app)
-        .post('/api/auth/login')
-        .set('X-Forwarded-For', `203.0.113.${attempt}`)
-        .send({ email: 'spoofed@example.com', password: 'not-the-password' });
-
-      expect(response.status).toBe(401);
-    }
-
-    const blocked = await request(app)
-      .post('/api/auth/login')
-      .set('X-Forwarded-For', '203.0.113.200')
-      .send({ email: 'spoofed@example.com', password: 'not-the-password' });
-
-    expect(blocked.status).toBe(429);
-  }, 30_000);
+  // The limiter's key generation is covered in middleware/rate-limit.test.ts
+  // against a stub route. This suite deliberately stays database-free, and the
+  // real login path is exercised in src/test/db/auth.db.test.ts.
 });
 
 describe('request ids', () => {
