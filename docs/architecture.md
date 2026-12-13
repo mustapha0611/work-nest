@@ -2,7 +2,7 @@
 
 ## Current status
 
-M11 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read one,
+M12 is complete. A signed-in user can create a workspace, list the workspaces they belong to, read one,
 and — depending on their role — list, add, promote, demote and remove members or leave, all behind a
 reusable membership gate. Inside a workspace, members can list and read projects, and an `ADMIN` or
 `OWNER` can create, edit, archive and restore them. Inside a project, every member can list, create and
@@ -11,7 +11,9 @@ of live counts and recent tasks. The Angular workspace list, its create form, th
 dashboard, the members panel, the projects section and the project's tasks section are implemented,
 along with a project detail route. The API publishes an OpenAPI 3.1 contract generated from its Zod
 schemas. M10 recorded a scoped security review and an accessibility review; M11 added a production-like
-Docker topology, request correlation and logging, and a measured performance baseline. There is no
+Docker topology, request correlation and logging, and a measured performance baseline. M12 adds a
+Chromium end-to-end suite that drives the real Angular app, proxy, API and PostgreSQL, plus a
+three-job GitHub Actions pipeline. There is no
 registration: members are added by the email of an existing account, and email invitations are
 deferred, so the only ways to get an account today are the development seed and direct database
 access.
@@ -164,6 +166,32 @@ access.
   indexes narrow the scoped reads. There is no cache or polling yet: the dashboard loads with the
   workspace page, and caching waits for measured load rather than speculation.
 
+## Testing and continuous integration
+
+- Four layers, each answering a different question ([ADR 0012](decisions/0012-e2e-testing-and-ci.md),
+  [Testing](testing.md)): unit tests with no database, database tests against `worknest_test`, browser
+  tests against `worknest_e2e_test`, and manual QA guides for paths automation cannot reach.
+- The browser suite is Playwright/Chromium only. It starts Express on `:3100` and the Angular dev
+  server on `:4300`, whose `/api` proxy points at Express. One worker, `fullyParallel: false` and
+  `retries: 0`, because tests mutate shared data and a retry would hide a defect.
+- The database name must end in `_test`. `assertIsTestDatabase` refuses anything else before a
+  connection is made, because both test harnesses truncate tables.
+- `e2e-db.ts` creates, migrates, truncates and seeds `worknest_e2e_test` per run. `e2e-server.ts` sets
+  `NODE_ENV=test`, ports, origin and database before importing `server.ts`, so a direct run cannot
+  fall back to development configuration.
+- A `setup` project signs in once per role and saves `storageState`; journeys reuse the cookie. This
+  keeps the five-attempts-per-account sign-in limiter out of the test design. Every test creates
+  uniquely named workspaces, projects and tasks.
+- `.github/workflows/ci.yml` runs on push and pull request as three independent jobs: Quality,
+  Database tests and Browser E2E. PostgreSQL 18.6 is a health-checked service container with
+  job-scoped throwaway credentials; no repository secret is used. Only Chromium is installed.
+- `DATABASE_URL` is set per job because `prisma.config.ts` requires it when Prisma loads the config,
+  including `prisma generate`.
+- A failed E2E job uploads `playwright-report/` and `test-results/` for seven days. A green run proves
+  the commands and the workflow, not Firefox/WebKit, the production `Secure` cookie over HTTPS,
+  automated accessibility, visual regression or performance budgets; those stay `NOT RUN` in the
+  [M12 QA guide](qa/M12-e2e-and-ci.md).
+
 ## Deployment topology
 
 `compose.prod.yaml` describes a single-host, single-instance deployment
@@ -213,6 +241,10 @@ migrate (one-shot) ──▶ db      # runs before api starts
 
 - `frontend/`: Angular application, UI behavior, and client-side state.
 - `backend/`: Express API, validation, business rules, and persistence integration.
+- `e2e/`: Playwright specs, shared fixtures and saved role state; the browser suite is not application
+  code.
+- `.github/workflows/`: the CI gate. It runs the same commands as `docs/testing.md`; it owns no
+  application logic.
 - `deploy/`: nginx server configuration and static-file security headers.
 - `compose.prod.yaml`, `Dockerfile`s: the production-like build and runtime topology.
 - PostgreSQL: relational data, defined by the Prisma schema and changed only through migrations.
@@ -242,6 +274,8 @@ backend/
   src/test/db/           Integration tests that need a live PostgreSQL
   scripts/perf-seed.ts   Development-only fixed performance dataset; refuses production
   scripts/load-test.mjs  Dependency-free closed-loop load baseline
+  scripts/e2e-db.ts      Creates, migrates, resets and seeds worknest_e2e_test; refuses other names
+  scripts/e2e-server.ts  Sets the E2E environment, then imports server.ts
   prisma/seed.ts         Development-only demo and teammate accounts; refuses to run in production
 ```
 
@@ -298,10 +332,13 @@ npm run db:migrate -w backend  # create and apply a migration during development
 npm run db:deploy -w backend   # apply committed migrations, no schema authoring
 npm run db:seed -w backend     # create or refresh the two development accounts
 npm run test:db -w backend     # migrate worknest_test, then run *.db.test.ts
+npm run e2e:db                 # create, migrate, reset and seed worknest_e2e_test
+npm run e2e                    # the database step, then the Chromium journeys
 ```
 
 `npm test` never touches a database. The `test:db` suite does, and it is the only check that proves
-the schema and the migrations agree with each other.
+the schema and the migrations agree with each other. `npm run e2e` owns a second disposable database
+and both test servers, so it can run beside a development stack.
 
 ## Frontend structure
 
@@ -361,6 +398,8 @@ permissions — is mapped in [orchestration.md](orchestration.md). The executabl
   [ADR 0010](decisions/0010-production-topology-and-migrations.md)
 - Request correlation and one-line structured logging:
   [ADR 0011](decisions/0011-request-logging-and-correlation.md)
+- Browser E2E tests and a three-job CI pipeline:
+  [ADR 0012](decisions/0012-e2e-testing-and-ci.md)
 
 ## Decisions still open
 
@@ -373,3 +412,5 @@ permissions — is mapped in [orchestration.md](orchestration.md). The executabl
   [observability.md](observability.md).
 - Unprivileged nginx and a read-only root filesystem for the `web` container.
 - Removing `swagger-ui-express` from the production image by making its import dynamic.
+- Required-check branch protection and a Chromium download cache for CI; both are repository or
+  runner settings, not code, and wait for a stated need.

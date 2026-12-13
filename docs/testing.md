@@ -102,3 +102,25 @@ local pass proves the commands, not that GitHub executed the workflow.
 - Automated accessibility scanning, visual regression or performance budgets.
 - The production Docker images; the build job compiles the apps, and image checks remain in the
   deployment QA guide.
+
+### Why every job sets `DATABASE_URL`
+
+`prisma.config.ts` calls `env('DATABASE_URL')` when Prisma loads the config, so `prisma generate`
+fails on a runner with no `backend/.env` even though generation never connects. The Quality job points
+at an unused name so a stray query cannot reach a real database; the other jobs use their own test
+database. This is configuration, not a CI-only script.
+
+### Making the gate mandatory
+
+The workflow runs, but GitHub only blocks a merge on it if the repository marks the jobs as required
+checks in branch protection. That is a repository setting outside this file; the workflow itself
+cannot enforce it.
+
+## Related reading
+
+- [ADR 0012](decisions/0012-e2e-testing-and-ci.md) — why Chromium only, one worker, no retries, and
+  a separate `_test` database.
+- [Learning note 14](learning/14-e2e-and-ci.md) — the browser seams a unit test cannot prove and the
+  two CI failures that exposed configuration problems.
+- [M12 QA guide](qa/M12-e2e-and-ci.md) — the manual cases that remain, each marked `NOT RUN` until
+  someone runs it.
