@@ -33,22 +33,36 @@ async function main(): Promise<void> {
 
   try {
     const passwordHash = await hashPassword(DEMO_PASSWORD);
+    // Seeded accounts are created verified and repaired on re-seed: the demo
+    // data must bypass the login gate, and an older database that already has
+    // these rows must not lock them out either.
+    const verifiedAt = new Date();
 
     const user = await prisma.user.upsert({
       where: { email: DEMO_EMAIL },
-      update: { passwordHash },
-      create: { email: DEMO_EMAIL, passwordHash, displayName: 'Demo User' },
+      update: { passwordHash, emailVerifiedAt: verifiedAt, deactivatedAt: null },
+      create: {
+        email: DEMO_EMAIL,
+        passwordHash,
+        displayName: 'Demo User',
+        emailVerifiedAt: verifiedAt,
+      },
     });
 
     const teammatePasswordHash = await hashPassword(TEAMMATE_PASSWORD);
 
     const teammate = await prisma.user.upsert({
       where: { email: TEAMMATE_EMAIL },
-      update: { passwordHash: teammatePasswordHash },
+      update: {
+        passwordHash: teammatePasswordHash,
+        emailVerifiedAt: verifiedAt,
+        deactivatedAt: null,
+      },
       create: {
         email: TEAMMATE_EMAIL,
         passwordHash: teammatePasswordHash,
         displayName: 'Teammate User',
+        emailVerifiedAt: verifiedAt,
       },
     });
 

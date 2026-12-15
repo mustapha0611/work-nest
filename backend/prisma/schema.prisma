@@ -69,9 +69,9 @@ model User {
   /// Stored lowercase and trimmed by the application before every write, which
   /// is why a plain unique index is enough to make `Alice@x.com` and
   /// `alice@x.com` the same account.
-  email       String @unique
+  email        String @unique
   passwordHash String
-  displayName String
+  displayName  String
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -81,8 +81,24 @@ model User {
   /// column, which an `isActive` boolean cannot.
   deactivatedAt DateTime?
 
+  /// Set when the account's email address is proven; NULL means "not verified
+  /// yet". Same reasoning as `deactivatedAt`: one nullable timestamp answers
+  /// "is it verified" and "since when", which a boolean cannot (SPEC-009).
+  emailVerifiedAt DateTime?
+
   memberships Membership[]
   sessions    Session[]
+
+  /// Outstanding and consumed verification tokens; deleted with the account.
+  emailVerificationTokens EmailVerificationToken[]
+
+  /// Invitations this user sent. Kept on record if the invitation is later
+  /// accepted or revoked.
+  invitationsSent WorkspaceInvitation[] @relation("InvitationInviter")
+
+  /// Invitations this user accepted. Nulled out if the account is deleted,
+  /// because the invitation row outlives the accepting account.
+  invitationsAccepted WorkspaceInvitation[] @relation("InvitationAccepter")
 
   /// Tasks this user is assigned to. Losing the assignee must not delete the
   /// task, so the relation is optional and nulls out on user deletion.
@@ -106,6 +122,7 @@ model Workspace {
 
   memberships Membership[]
   projects    Project[]
+  invitations WorkspaceInvitation[]
 }
 
 /// Join table between User and Workspace that also carries the role.
@@ -131,11 +148,11 @@ model Membership {
 model Project {
   id String @id @default(uuid(7)) @db.Uuid
 
-  workspaceId String @db.Uuid
+  workspaceId String  @db.Uuid
   name        String
   description String?
 
-  status ProjectStatus @default(ACTIVE)
+  status     ProjectStatus @default(ACTIVE)
   /// Set when the project is archived, cleared if it is restored. `status` is
   /// what queries filter on; this column records when the change happened.
   archivedAt DateTime?
@@ -208,4 +225,86 @@ model Session {
 
   /// "Sign out everywhere" and the cascade from a user row.
   @@index([userId])
+}
+
+/// A pending proof that whoever holds the link controls an email address.
+///
+/// The link carries a random token; this row stores only its SHA-256 hash, so a
+/// leaked database or backup cannot be turned back into a working link. Same
+/// reasoning as `Session.tokenHash`; the token is random rather than derived
+/// from the account, so it cannot be recomputed from the row.
+model EmailVerificationToken {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  /// SHA-256 of the token in hex. Unique because verification looks the token up
+  /// through this column and two live tokens must never collide on it.
+  tokenHash String @unique
+
+  userId String @db.Uuid
+
+  /// Absolute expiry, checked when the link is redeemed. A resend invalidates
+  /// unused rows and issues a new one, so only the newest link works.
+  expiresAt DateTime
+  /// Set when the token is redeemed. The row is kept rather than deleted so a
+  /// repeat visit can be answered idempotently instead of looking unknown.
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  /// Deleting the account takes its tokens with it: nobody could redeem them,
+  /// and an orphan row would be a link that promises an account that is gone.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// "Does this user have a live token?" and the cascade from the user row.
+  @@index([userId])
+}
+
+/// An invitation for an address to join a workspace with a role.
+///
+/// The invitation is bound to the email address, not to the link. The link
+/// carries only this row's id, which is a locator; acceptance requires a
+/// signed-in account whose normalised email equals `email`. Forwarding the mail
+/// to somebody else therefore grants them nothing (SPEC-009).
+model WorkspaceInvitation {
+  id String @id @default(uuid(7)) @db.Uuid
+
+  workspaceId String @db.Uuid
+  /// Stored lowercased and trimmed by the service before every write, so the
+  /// unique constraint below also stops `Alice@x.com` being invited twice.
+  email       String
+  role        Role   @default(MEMBER)
+
+  expiresAt    DateTime
+  /// Set on acceptance. Re-inviting after acceptance, revocation or expiry
+  /// rotates this row instead of growing an audit table; history beyond these
+  /// timestamps is out of scope.
+  acceptedAt   DateTime?
+  /// Nullable by design: the accepting account can be deleted (or not exist yet)
+  /// without falsifying the invitation's history. `onDelete: SetNull` keeps the
+  /// row and its timestamps, and `email` still identifies the person.
+  acceptedById String?   @db.Uuid
+  /// Set when an admin revokes the invitation; cleared when the row is reused
+  /// for a fresh invitation.
+  revokedAt    DateTime?
+
+  /// Who issued the invitation. Required, because the role being granted is
+  /// re-checked against this person's membership at acceptance time.
+  invitedById String @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Restrict, not Cascade: an inviter who is on record cannot be deleted out
+  /// from under the row. Accounts are deactivated instead (ADR 0006), which
+  /// keeps the invitation's provenance readable.
+  invitedBy  User      @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedBy User?     @relation("InvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  /// One current invitation per workspace and address: re-inviting updates this
+  /// row, so the admin list never shows two rows that both look live.
+  @@unique([workspaceId, email])
+  /// "My invitations": the inbox looks up by the signed-in account's address.
+  @@index([email])
+  /// The admin list of one workspace, and the expiry sweep a future job needs.
+  @@index([workspaceId, expiresAt])
 }
