@@ -59,6 +59,19 @@ const envSchema = z
     /** Absolute session lifetime. The database row is the only clock trusted. */
     SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(7),
     /**
+     * How verification links and invitations leave the process. Outside
+     * production the only implementation is the in-memory outbox; production
+     * has no provider yet and therefore defaults to `none`. Left optional here so
+     * a production configuration that predates this variable still loads; the
+     * transform at the bottom resolves the value, and the refinement forbids
+     * explicitly choosing the outbox in production.
+     */
+    EMAIL_TRANSPORT: z.enum(['outbox', 'none']).optional(),
+    /** How long an email-verification link stays valid. */
+    EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(24),
+    /** How long a workspace invitation can be accepted. */
+    INVITATION_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    /**
      * PostgreSQL connection string. The default matches the Docker Compose
      * service and the local-only credentials in `.env.example`, so a fresh clone
      * can start the API against `docker compose up -d` without editing anything.
@@ -73,7 +86,24 @@ const envSchema = z
   .refine((env) => env.NODE_ENV !== 'production' || env.DATABASE_URL !== DEVELOPMENT_DATABASE_URL, {
     path: ['DATABASE_URL'],
     message: 'Production must set DATABASE_URL; the development default is not allowed.',
-  });
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.EMAIL_TRANSPORT !== 'outbox', {
+    path: ['EMAIL_TRANSPORT'],
+    message:
+      'EMAIL_TRANSPORT=outbox is not allowed in production: the outbox holds verification links in memory. Leave it unset to disable mail, or configure a real provider.',
+  })
+  /**
+   * Resolves the transport default *after* validation.
+   *
+   * Fail-closed: a forgotten variable disables mail-dependent features in
+   * production instead of quietly capturing links in memory, and a development
+   * clone works without editing `.env`. The explicit value is checked above, so
+   * the rejection message names the variable the operator actually set.
+   */
+  .transform((env) => ({
+    ...env,
+    EMAIL_TRANSPORT: env.EMAIL_TRANSPORT ?? (env.NODE_ENV === 'production' ? 'none' : 'outbox'),
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 
